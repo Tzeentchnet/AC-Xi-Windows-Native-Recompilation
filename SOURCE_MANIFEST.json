@@ -9896,16 +9896,16 @@
     "sha256": "a9922d81668f4f7deeac4e1253246cd278434e0cfb8549f2600fa20169f912fa"
   },
   "tools/aot/generate_blocks.py": {
-    "bytes": 5540,
-    "sha256": "a05751ebc4f783c7d958a3d1828e67560291cc0fb7156c4c92f9a927fa96f77d"
+    "bytes": 5575,
+    "sha256": "fab9989979bd883a0b1b6884a1b9435e2060237f1046f5b1c6b39bfe2706f12b"
   },
   "tools/aot/macho_aot.py": {
     "bytes": 6682,
     "sha256": "930e9d10436e7cf8d991bf95b4f5cb2622a2c9fb1dd6b78358c12750f087f793"
   },
   "tools/aot/prepare_softfloat.py": {
-    "bytes": 1215,
-    "sha256": "7bc0c616d37091f2006713335225dcef019fafc5192fe4cd3c15997c9208d3b8"
+    "bytes": 1433,
+    "sha256": "51ee6bf45b70398a1e5bef7e7d1ef8713de8f8c7884de8a4d0dc502bc602508b"
   },
   "tools/aot/trampoline.c": {
     "bytes": 3774,

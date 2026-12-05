@@ -17,6 +17,9 @@ source=args.source.resolve()
 target=args.target.resolve()
 if source==target:raise ValueError('Input and output must differ')
 target.mkdir(exist_ok=True)
+def relative(path,start):
+    try:return os.path.relpath(path,start)
+    except ValueError:return str(Path(path).resolve())  # different drives
 header=(source/'acxi_aot.h').read_text()
 exithelper='\nstatic inline int32_t aot_page_exit(uint64_t*budget,uint64_t remaining,int32_t result){*budget=remaining;return result;}\n'
 guard_end=header.rfind('#endif')
@@ -30,14 +33,14 @@ if (source/'include_dirs.txt').exists():
     dirs=[]
     for entry in (source/'include_dirs.txt').read_text().splitlines():
         if not entry.strip():continue
-        dirs.append('.' if entry.strip()=='.' else os.path.relpath((source/entry).resolve(),target))
+        dirs.append('.' if entry.strip()=='.' else relative((source/entry).resolve(),target))
     (target/'include_dirs.txt').write_text('\n'.join(dirs)+'\n')
 output_sources=[]
 stats={'pages':0,'instruction_labels':0,'direct_sequential_edges':0,'control_flow_cases':0}
 for name in sources:
     parts=Path(name).parts
     external=Path(name).is_absolute() or bool(parts and parts[0]=='..')
-    output_sources.append(os.path.relpath((source/name).resolve(),target) if external else name)
+    output_sources.append(relative((source/name).resolve(),target) if external else name)
     if not name.startswith('page_'):
         if name!='runtime.c' and not external:
             (target/name).parent.mkdir(parents=True,exist_ok=True)
