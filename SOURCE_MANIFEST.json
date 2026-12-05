@@ -45,7 +45,7 @@
   },
   "docs/PUBLISHING.md": {
     "bytes": 3983,
-    "sha256": "eb02425cec289d49c6cc4183f98e1d8890c31f2ccb10e73894ccd53a88eb7c91"
+    "sha256": "43fa8cc9e2ca70f52c4e093c6636abe9d89f3995dfa30be11ceb20f7acaa77e7"
   },
   "docs/SOFTFLOAT_UPSTREAM.txt": {
     "bytes": 186,
@@ -9900,8 +9900,8 @@
     "sha256": "fab9989979bd883a0b1b6884a1b9435e2060237f1046f5b1c6b39bfe2706f12b"
   },
   "tools/aot/macho_aot.py": {
-    "bytes": 6682,
-    "sha256": "930e9d10436e7cf8d991bf95b4f5cb2622a2c9fb1dd6b78358c12750f087f793"
+    "bytes": 12303,
+    "sha256": "2ed90b8b3b04f4763cc4f6eea104d66cdf824b22f785a4d164c3da55d20a3546"
   },
   "tools/aot/prepare_softfloat.py": {
     "bytes": 1433,

@@ -87,5 +87,5 @@ as failures:
 - encodings the reference rejects as undefined.
 
 LDREX/STREX are not covered. With the default 8 states per encoding, the full
-corpus (about 53,000 encodings) takes about a minute. Run it after any change to
+corpus (about 59,000 encodings) takes about a minute. Run it after any change to
 `generate_aot.py` or to the header helpers.
