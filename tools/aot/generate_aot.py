@@ -347,8 +347,12 @@ def generate(ipa, runtime, output, full=False):
     (OUT/'acxi_aot.h').write_text(HEADER)
     runtime=Path(runtime).resolve()
     dylibs=runtime/'touchHLE_dylibs'
-    images=[Image(ipa),Image(dylibs/'libgcc_s.1.dylib',0x30000000),Image(dylibs/'libstdc++.6.0.9.dylib',0x3748a000)]
-    expected=['12cb706225c81c2707b1f876268d0ea825b33ffe','bd00bca7a28e04403d227cfd3fba6c1e4793dc5c','598bbdf6c26e5355612acd784755d9ff86fc53d0']
+    images=[Image(dylibs/'libgcc_s.1.dylib',0x30000000),Image(dylibs/'libstdc++.6.0.9.dylib',0x3748a000)]
+    expected=['bd00bca7a28e04403d227cfd3fba6c1e4793dc5c','598bbdf6c26e5355612acd784755d9ff86fc53d0']
+    # Without the IPA, only the public support libraries are translated. The
+    # result links and runs the runtime tests, but cannot run the game.
+    if ipa is not None:
+        images.insert(0,Image(ipa));expected.insert(0,'12cb706225c81c2707b1f876268d0ea825b33ffe')
     for image,digest in zip(images,expected):
         if hashlib.sha1(image.data).hexdigest()!=digest:
             raise ValueError('Input image identity mismatch: '+image.name)
@@ -415,7 +419,9 @@ int32_t acxi_aot_run(AcxiContext*c,uint8_t*m,uint32_t null_size,uint64_t*ticks,b
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output',type=Path)
-    parser.add_argument('--ipa',required=True,type=Path)
+    source=parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--ipa',type=Path)
+    source.add_argument('--public-only',action='store_true',help='Translate only the public runtime dylibs (CI builds without the game).')
     parser.add_argument('--runtime',type=Path,default=ROOT.parents[1]/'runtime')
     parser.add_argument('--full',action='store_true')
     args=parser.parse_args()

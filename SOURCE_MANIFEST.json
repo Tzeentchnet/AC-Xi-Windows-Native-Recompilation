@@ -3,6 +3,10 @@
     "bytes": 378,
     "sha256": "71d24011f3c88606caab7497941d5af9d257722ff24e7a705902f667b45a05b1"
   },
+  ".github/workflows/ci.yml": {
+    "bytes": 3541,
+    "sha256": "1bf178a9a6499afb6070500e5d32a5841f1d32f9de0f3c3038efbaec162f49d2"
+  },
   ".gitignore": {
     "bytes": 313,
     "sha256": "7c2d44deb5d510b3ee47542229ff048c37b48e5c11ee1ae52daaec8cd4e72ca1"
@@ -20,8 +24,8 @@
     "sha256": "bd0a3e6166be6be97ac605ecd8274adc5bdc1397cd356ffc8cea4707bdd9ec3c"
   },
   "build.ps1": {
-    "bytes": 3925,
-    "sha256": "9eb3600b48fc2aaebe62f3fbb98406a48776da4c87a2e8a310daaa63083871d9"
+    "bytes": 4896,
+    "sha256": "ca4759512bd4a36eff4428f4dc514064aa2115b9f1ae66cf1f5cddceba8ce179"
   },
   "dependencies/angle.json": {
     "bytes": 1889,
@@ -36,8 +40,8 @@
     "sha256": "def36be962afad19b80b8f8fad5042a7d93fa791038500b8fafcc9d65226d02c"
   },
   "docs/BUILDING.md": {
-    "bytes": 4167,
-    "sha256": "ba2cb08fbff9adeb56eebf3741381964773fe78c42024e2c234de95137ceb8ca"
+    "bytes": 4959,
+    "sha256": "c4a8854ce857b6d1f603c90d5e8336a9a38f898d766963639755102b179cefa7"
   },
   "docs/CHANGES.md": {
     "bytes": 1642,
@@ -9892,8 +9896,8 @@
     "sha256": "fb371093f49c30fd2d6573a64ea3045c967fd6d1c9b0c01561d1dfffd6f46d83"
   },
   "tools/aot/generate_aot.py": {
-    "bytes": 30654,
-    "sha256": "a9922d81668f4f7deeac4e1253246cd278434e0cfb8549f2600fa20169f912fa"
+    "bytes": 31058,
+    "sha256": "59693813e44bea75840edc91605f4d939f0a9d737e75b4e9ffb518bbc5a0b3ef"
   },
   "tools/aot/generate_blocks.py": {
     "bytes": 5575,
@@ -9916,8 +9920,8 @@
     "sha256": "8e2f7972b2e9d1f672ebfa891362a9ffdbdc9bd309f495ba3d4d4c7c3e2fc777"
   },
   "tools/audit_release.py": {
-    "bytes": 7020,
-    "sha256": "9739b530a82209980ac995c1a41317ec934bc14faccf10e3953ad30c74fc6618"
+    "bytes": 7132,
+    "sha256": "763b47c0adabe6971c4efb087fe327710780b474be5e554a48f72b5cd413fa85"
   },
   "tools/fetch_angle.py": {
     "bytes": 1983,

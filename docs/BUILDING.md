@@ -63,6 +63,23 @@ The EXE is `local/target/x86_64-pc-windows-gnullvm/release/touchHLE.exe`.
 Its filename retains the runtime crate's upstream name; the playable staging step
 copies it as `ACXiNative.exe`.
 
+## Build without the game (public-only)
+
+```powershell
+.\build.ps1 -PublicOnly -LlvmMingwRoot 'C:\Tools\llvm-mingw' -RunTests
+```
+
+This translates only the two public ARM support libraries in
+`runtime/touchHLE_dylibs`. It needs no IPA, and the EXE cannot run the game. It
+checks that the translator, block generator, C build and Rust runtime still
+build together, and it runs the runtime tests. Output goes to
+`local/generated-public` and `local/target-public`, so it never replaces a
+normal build. Port hooks are not applied, because they patch game pages.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs this build, the runtime tests,
+`tools/aot/difftest.py` on the public dylibs, and `tools/audit_release.py` on
+every push. The audit job fails if `SOURCE_MANIFEST.json` is out of date.
+
 ## Graphics dependency and private playable install
 
 ```powershell
