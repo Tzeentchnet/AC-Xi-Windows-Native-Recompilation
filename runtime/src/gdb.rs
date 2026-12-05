@@ -183,6 +183,10 @@ impl GdbServer {
                 self.send_packet(format!("T0bthread:{:x};", env.current_thread + 1).as_str());
                 // SIGSEGV
             }
+            Some(CpuError::UntranslatedCode) => {
+                self.send_packet(format!("T04thread:{:x};", env.current_thread + 1).as_str());
+                // SIGILL
+            }
         }
 
         'packet_loop: loop {

@@ -43,6 +43,9 @@ pub enum CpuError {
     UndefinedInstruction,
     /// Breakpoint (`bkpt` instruction).
     Breakpoint,
+    /// The PC is at an address the ahead-of-time translation has no code for.
+    /// There is no interpreter fallback; PC holds the untranslated address.
+    UntranslatedCode,
 }
 
 impl Cpu {
@@ -197,11 +200,7 @@ impl Cpu {
             -2 => CpuState::Error(CpuError::MemoryError),
             -3 => CpuState::Error(CpuError::UndefinedInstruction),
             -4 => CpuState::Error(CpuError::Breakpoint),
-            -5 => panic!(
-                "ACXi AOT reached untranslated code at {:#010x} (Thumb={}); no interpreter fallback is enabled",
-                self.context.regs[Self::PC],
-                (self.context.cpsr & Self::CPSR_THUMB) != 0,
-            ),
+            -5 => CpuState::Error(CpuError::UntranslatedCode),
             _ if res < -5 => panic!("Unexpected AOT execution result {res}"),
             svc => CpuState::Svc(svc as u32),
         }

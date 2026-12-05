@@ -847,6 +847,37 @@ impl Environment {
         }
     }
 
+    /// Name the loaded image, section and nearest preceding symbol for a guest
+    /// address, for crash reports.
+    fn describe_guest_address(&self, addr: u32) -> String {
+        for bin in &self.bins {
+            let Some(section) = bin
+                .sections
+                .iter()
+                .find(|s| s.addr <= addr && addr - s.addr < s.size)
+            else {
+                continue;
+            };
+            let nearest = bin
+                .exported_symbols
+                .iter()
+                .map(|(name, &value)| (name, value & !1))
+                .filter(|&(_, value)| section.addr <= value && value <= addr)
+                .max_by_key(|&(name, value)| (value, std::cmp::Reverse(name)));
+            return match nearest {
+                Some((name, value)) => format!(
+                    "{} {} ({}+{:#x})",
+                    bin.name,
+                    section.name,
+                    name,
+                    addr - value
+                ),
+                None => format!("{} {}+{:#x}", bin.name, section.name, addr - section.addr),
+            };
+        }
+        "no loaded image".to_owned()
+    }
+
     fn stack_trace_current(&self) {
         if self.current_thread == 0 {
             echo_no_panic!("Attempting to produce stack trace for main thread:");
@@ -899,7 +930,11 @@ impl Environment {
         let pc_nothumb = regs[cpu::Cpu::PC];
         let thumb = (cpsr & cpu::Cpu::CPSR_THUMB) == cpu::Cpu::CPSR_THUMB;
         let pc = GuestFunction::from_addr_and_thumb_flag(pc_nothumb, thumb);
-        echo_no_panic!(" 0. {:#x} (PC)", pc.addr_with_thumb_bit());
+        echo_no_panic!(
+            " 0. {:#x} (PC) {}",
+            pc.addr_with_thumb_bit(),
+            self.describe_guest_address(pc_nothumb)
+        );
         let mut lr = regs[cpu::Cpu::LR];
         let return_to_host_routine_addr = self.dyld.return_to_host_routine().addr_with_thumb_bit();
         let thread_exit_routine_addr = self.dyld.thread_exit_routine().addr_with_thumb_bit();
@@ -909,7 +944,7 @@ impl Environment {
             echo_no_panic!(" 1. [thread exit] (LR)");
             return;
         } else {
-            echo_no_panic!(" 1. {:#x} (LR)", lr);
+            echo_no_panic!(" 1. {:#x} (LR) {}", lr, self.describe_guest_address(lr & !1));
         }
         let mut i = 2;
         let mut fp: mem::ConstPtr<u8> = mem::Ptr::from_bits(regs[abi::FRAME_POINTER]);
@@ -926,7 +961,7 @@ impl Environment {
                 echo_no_panic!("{:2}. [thread exit]", i);
                 return;
             } else {
-                echo_no_panic!("{:2}. {:#x}", i, lr);
+                echo_no_panic!("{:2}. {:#x} {}", i, lr, self.describe_guest_address(lr & !1));
             }
             i += 1;
         }
@@ -1270,6 +1305,11 @@ impl Environment {
                     if let Some(window) = self.window.as_mut() {
                         window.on_main_stack = true;
                     };
+                    // Write the report before the modal message box, so the
+                    // log is complete even if the process is killed there.
+                    echo!("Register state immediately after panic:");
+                    self.dump_all_regs();
+                    self.stack_trace_all();
                     if self.options.popup_errors {
                         let error_string = if let Some(s) = e.downcast_ref::<&str>() {
                             s
@@ -1280,9 +1320,6 @@ impl Environment {
                         };
                         window::show_error_messagebox(self.window.as_deref(), error_string);
                     }
-                    echo!("Register state immediately after panic:");
-                    self.dump_all_regs();
-                    self.stack_trace_all();
 
                     // Clean up the used host context. The ones inside the env
                     // are cleaned up by the drop handler.
@@ -1363,7 +1400,27 @@ impl Environment {
         }
 
         if self.gdb_server.is_none() {
-            panic!("Error during CPU execution: {error:?}");
+            let regs = *self.cpu.regs();
+            let thumb = (self.cpu.cpsr() & cpu::Cpu::CPSR_THUMB) != 0;
+            let explanation = match error {
+                cpu::CpuError::UntranslatedCode => {
+                    "The game jumped to code that the static translation does not contain."
+                }
+                cpu::CpuError::UndefinedInstruction => {
+                    "The game executed an instruction that the static translation does not support."
+                }
+                cpu::CpuError::MemoryError => "The game accessed memory that is not mapped.",
+                cpu::CpuError::Breakpoint => "The game executed a breakpoint instruction.",
+            };
+            panic!(
+                "Error during CPU execution: {error:?}. {explanation}\nPC {:#010x} ({}) in {}\nLR {:#010x} in {}\nThread {}",
+                regs[cpu::Cpu::PC],
+                if thumb { "Thumb" } else { "Arm" },
+                self.describe_guest_address(regs[cpu::Cpu::PC]),
+                regs[cpu::Cpu::LR],
+                self.describe_guest_address(regs[cpu::Cpu::LR] & !1),
+                self.current_thread,
+            );
         }
 
         echo!("Debuggable error during CPU execution: {:?}.", error);

@@ -1537,7 +1537,7 @@ pub fn show_error_messagebox(window: Option<&Window>, error_message: &str) {
         messagebox::ButtonData {
             flags: messagebox::MessageBoxButtonFlag::NOTHING,
             button_id: 0,
-            text: "Open touchHLE directory",
+            text: "Open log folder",
         },
         messagebox::ButtonData {
             flags: messagebox::MessageBoxButtonFlag::NOTHING,
@@ -1549,8 +1549,11 @@ pub fn show_error_messagebox(window: Option<&Window>, error_message: &str) {
     let Ok(clicked_button) = messagebox::show_message_box(
         messagebox::MessageBoxFlag::ERROR,
         &mbox,
-        "touchHLE crashed!",
-        &format!("touchHLE crashed with the following error: {error_message}"),
+        "ACXi crashed",
+        &format!(
+            "ACXi stopped with this error:\n\n{error_message}\n\nRegisters and guest stack traces are in:\n{}\n\nPlease attach that file to any bug report.",
+            crate::paths::user_data_base_path().join("touchHLE_log.txt").display()
+        ),
         window.map(|win| &win.window),
         None,
     ) else {
