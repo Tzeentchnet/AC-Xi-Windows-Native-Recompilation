@@ -9900,8 +9900,8 @@
     "sha256": "59693813e44bea75840edc91605f4d939f0a9d737e75b4e9ffb518bbc5a0b3ef"
   },
   "tools/aot/generate_blocks.py": {
-    "bytes": 5575,
-    "sha256": "fab9989979bd883a0b1b6884a1b9435e2060237f1046f5b1c6b39bfe2706f12b"
+    "bytes": 6608,
+    "sha256": "f7ba50aa014124fc17665026b230720836e17f27f1e6ab74e6d850329dd50b25"
   },
   "tools/aot/macho_aot.py": {
     "bytes": 12303,

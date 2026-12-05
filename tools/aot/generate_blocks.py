@@ -3,7 +3,9 @@
 
 This transformation preserves each semantic case verbatim. It replaces global
 per-instruction dispatch with native labels, direct sequential gotos, and one
-page-local dispatch at control-flow transfers. Budgets remain instruction based.
+page-local dispatch at control-flow transfers. Immediate branches to labels
+in the same page jump directly, behind a PC check. Budgets remain instruction
+based.
 The input directory is read only and must differ from the output directory.
 """
 from pathlib import Path
@@ -36,7 +38,8 @@ if (source/'include_dirs.txt').exists():
         dirs.append('.' if entry.strip()=='.' else relative((source/entry).resolve(),target))
     (target/'include_dirs.txt').write_text('\n'.join(dirs)+'\n')
 output_sources=[]
-stats={'pages':0,'instruction_labels':0,'direct_sequential_edges':0,'control_flow_cases':0}
+stats={'pages':0,'instruction_labels':0,'direct_sequential_edges':0,'direct_branch_edges':0,'control_flow_cases':0}
+STATIC_BRANCH=re.compile(r'\bv=0x([0-9a-f]+)u;\n(?:c->regs\[14\]=0x[0-9a-f]+u;\n)?aot_branch\(c,v,([01])\);')
 for name in sources:
     parts=Path(name).parts
     external=Path(name).is_absolute() or bool(parts and parts[0]=='..')
@@ -72,14 +75,26 @@ for name in sources:
         lines += [f'L_{key:x}: /* {mnemonic} */','if(!remaining)return aot_page_exit(budget,remaining,-1);','--remaining;',body,
                   'if(err)return aot_page_exit(budget,remaining,-2);']
         control='aot_branch(' in body or body.count('c->regs[15]')>1
-        if nxt in cases:
-            if control:
-                lines.append(f'if((c->regs[15]|((c->cpsr>>5)&1u))==0x{nxt:x}u)goto L_{nxt:x};')
-                lines.append('goto dispatch;')
-            else:
-                lines.append(f'goto L_{nxt:x};')
+        # Immediate branch targets in this page get a direct, guarded edge. The
+        # guard compares the actual PC and Thumb state, so a wrong prediction
+        # only falls back to dispatch; it can never pick the wrong label.
+        static=[]
+        for addr,exchange in STATIC_BRANCH.findall(body):
+            addr=int(addr,16);thumb=(addr&1) if exchange=="1" else (key&1)
+            dest=(addr&(~1 if thumb else ~3))|thumb
+            if dest in cases and dest!=nxt and dest not in static:static.append(dest)
+        if nxt in cases and not control:
+            lines.append(f'goto L_{nxt:x};')
             stats['direct_sequential_edges']+=1
-        else:lines.append('goto dispatch;')
+        else:
+            edges=[dest for dest in [nxt] if dest in cases]
+            stats['direct_sequential_edges']+=len(edges)
+            stats['direct_branch_edges']+=len(static)
+            # An unconditional branch never falls through: test its target first.
+            edges=static+edges if 'aot_cond(' not in body else edges+static
+            for dest in edges:
+                lines.append(f'if((c->regs[15]|((c->cpsr>>5)&1u))==0x{dest:x}u)goto L_{dest:x};')
+            lines.append('goto dispatch;')
         stats['control_flow_cases']+=int(control)
     lines.append('}')
     (target/name).write_text('\n'.join(lines)+'\n')
