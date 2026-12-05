@@ -8,15 +8,19 @@ use std::time::{Duration, Instant};
 
 pub const SIZES: [(u32,u32);5] = [(480,320),(960,640),(1280,720),(1920,1080),(2560,1440)];
 const SETTINGS_FILE: &str = "acxi-settings.ini";
-const SETTINGS_ROWS: usize = 14;
-const ROW_HEIGHT: usize = 25;
+const SETTINGS_ROWS: usize = 16;
+const ROW_TOP: usize = 105;
+const ROW_HEIGHT: usize = 23;
+const SAVE_ROW: usize = 14;
+const DEADZONE_STEPS: i32 = 20; // 0.05 per step, 0.0..=0.5
+const VIBRATION_STEPS: i32 = 20; // 5% per step, 0.0..=1.0; default 0.65 is on the grid
 const ANISOTROPY_LEVELS: [u32;5] = [1,2,4,8,16];
 // Store the pair together so readers never see a partially updated setting.
 // This is separate from State: overlay() already holds the settings mutex.
 static ACTIVE_GRAPHICS: AtomicU64 = AtomicU64::new((2u64 << 32) | 4);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Config { pub resolution: usize, pub render_scale: u32, pub anisotropy: u32, pub hd_assets: bool, pub fullscreen: bool, pub touch_buttons: bool, pub invert_pitch: bool, pub deadzone: f32, pub performance_overlay: bool, pub modern_controls: bool, pub mouse_flight: bool, pub mouse_sensitivity: f32, pub controller_vibration: f32, pub auto_save: bool }
-impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:2,anisotropy:4,hd_assets:true,fullscreen:false,touch_buttons:false,invert_pitch:false,deadzone:0.15,performance_overlay:false,modern_controls:true,mouse_flight:true,mouse_sensitivity:1.0,controller_vibration:0.65,auto_save:false } } }
+impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:2,anisotropy:4,hd_assets:false,fullscreen:false,touch_buttons:false,invert_pitch:false,deadzone:0.15,performance_overlay:false,modern_controls:true,mouse_flight:true,mouse_sensitivity:1.0,controller_vibration:0.65,auto_save:false } } }
 impl Config {
     fn from_settings(text:&str)->Self {
         let mut config=Self::default();
@@ -93,9 +97,12 @@ fn save_settings(s:&mut State) {
     s.message=match write_settings(std::path::Path::new(SETTINGS_FILE),c) {Ok(())=>if active_graphics()!=(c.render_scale,c.anisotropy)||crate::hd_assets::enabled()!=c.hd_assets{"Settings saved. Restart to apply graphics changes.".into()}else{"Settings saved.".into()},Err(e)=>{log!("Settings save failed: {}",e);format!("Save failed: {e}")}};
 }
 fn should_auto_save(before:Config,after:Config)->bool {after.auto_save || before.auto_save!=after.auto_save}
+/// Steps a value on a 1/steps grid. Dividing an integer keeps saved values
+/// short and equal to what parsing them back yields.
+fn step(value:f32,delta:i32,steps:i32,max:i32)->f32 {((value*steps as f32).round() as i32+delta).clamp(0,max) as f32/steps as f32}
 fn change(s:&mut State,delta:i32) {
     let before=s.config;
-    if s.row!=12 {s.message.clear();}
+    if s.row!=SAVE_ROW {s.message.clear();}
     match s.row {
         0=>s.config.resolution=(s.config.resolution as i32+delta).rem_euclid(SIZES.len() as i32) as usize,
         1=>s.config.render_scale=(s.config.render_scale as i32-1+delta).rem_euclid(4) as u32+1,
@@ -108,9 +115,11 @@ fn change(s:&mut State,delta:i32) {
         8=>s.config.modern_controls=!s.config.modern_controls,
         9=>s.config.mouse_flight=!s.config.mouse_flight,
         10=>s.config.mouse_sensitivity=(s.config.mouse_sensitivity+delta as f32*0.25).clamp(0.25,3.0),
-        11=>s.config.auto_save=!s.config.auto_save,
-        12=>save_settings(s),
-        13=>s.menu=false,_=>{}
+        11=>s.config.deadzone=step(s.config.deadzone,delta,DEADZONE_STEPS,DEADZONE_STEPS/2),
+        12=>s.config.controller_vibration=step(s.config.controller_vibration,delta,VIBRATION_STEPS,VIBRATION_STEPS),
+        13=>s.config.auto_save=!s.config.auto_save,
+        SAVE_ROW=>save_settings(s),
+        15=>s.menu=false,_=>{}
     }
     if s.config!=before {
         if should_auto_save(before,s.config) {save_settings(s);}else{s.message="Unsaved changes. Choose Save settings.".into();}
@@ -131,7 +140,7 @@ pub fn settings_key(key:Keycode,down:bool,repeat:bool)->bool {
 }
 pub fn settings_click(x:f32,y:f32)->bool {
     let mut s=state().lock().unwrap();if !s.menu{return false;}
-    if (76.0..884.0).contains(&x)&&(122.0..(122+SETTINGS_ROWS*ROW_HEIGHT) as f32).contains(&y) {s.row=((y-122.0)/ROW_HEIGHT as f32) as usize;change(&mut s,1);}
+    if (76.0..884.0).contains(&x)&&(ROW_TOP as f32..(ROW_TOP+SETTINGS_ROWS*ROW_HEIGHT) as f32).contains(&y) {s.row=((y-ROW_TOP as f32)/ROW_HEIGHT as f32) as usize;change(&mut s,1);}
     true
 }
 pub fn controller_menu(button:sdl2::controller::Button,down:bool)->bool {
@@ -234,10 +243,12 @@ pub fn overlay()->Option<Arc<Vec<u8>>> {
             ("Keyboard layout",if c.modern_controls{"ACX / modern"}else{"Previous ACXi"}.into()),
             ("Mouse flight",on(c.mouse_flight).into()),
             ("Mouse sensitivity",format!("{:.2}x",c.mouse_sensitivity)),
+            ("Controller stick deadzone",format!("{:.0}%",c.deadzone*100.0)),
+            ("Controller vibration",if c.controller_vibration==0.0{"Off".into()}else{format!("{:.0}%",c.controller_vibration*100.0)}),
             ("Auto-save settings",on(c.auto_save).into()),
             ("Save settings",String::new()),("Return to game",String::new())
         ];
-        for (i,(label,value)) in rows.iter().enumerate(){let y=122+i*ROW_HEIGHT;if s.row==i{rect(&mut p,76,y,808,ROW_HEIGHT-1,[34,63,79,255]);rect(&mut p,76,y,3,ROW_HEIGHT-1,[65,226,212,255]);}text(&mut p,&regular,17.0,95.0,y as f32+4.0,label,[222,233,242]);text(&mut p,&regular,17.0,590.0,y as f32+4.0,value,[108,229,216]);}
+        for (i,(label,value)) in rows.iter().enumerate(){let y=ROW_TOP+i*ROW_HEIGHT;if s.row==i{rect(&mut p,76,y,808,ROW_HEIGHT-1,[34,63,79,255]);rect(&mut p,76,y,3,ROW_HEIGHT-1,[65,226,212,255]);}text(&mut p,&regular,17.0,95.0,y as f32+3.0,label,[222,233,242]);text(&mut p,&regular,17.0,590.0,y as f32+3.0,value,[108,229,216]);}
         let (active_scale,active_af)=active_graphics();
         let pending=(active_scale,active_af)!=(c.render_scale,c.anisotropy)||crate::hd_assets::enabled()!=c.hd_assets;
         let graphics=if pending {
@@ -318,6 +329,40 @@ mod tests {
         for value in ["NaN","inf","invalid"] {
             assert_eq!(Config::from_settings(&format!("controller_vibration={value}")).controller_vibration,0.65);
         }
+    }
+
+    #[test]
+    fn hd_assets_default_off_because_the_pack_is_not_public() {
+        assert!(!Config::default().hd_assets);
+        assert!(!Config::from_settings("").hd_assets);
+        assert!(Config::from_settings("hd_assets=true").hd_assets);
+    }
+
+    #[test]
+    fn controller_rows_step_on_a_grid_and_save_exactly() {
+        assert_eq!(step(0.15,1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.2);
+        assert_eq!(step(0.15,-1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.1);
+        assert_eq!(step(0.5,1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.5);
+        assert_eq!(step(0.0,-1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.0);
+        // Off-grid values from hand-edited files snap to the grid.
+        assert_eq!(step(0.13,0,DEADZONE_STEPS,DEADZONE_STEPS/2),0.15);
+        assert_eq!(step(0.65,1,VIBRATION_STEPS,VIBRATION_STEPS),0.7);
+        assert_eq!(step(0.65,-1,VIBRATION_STEPS,VIBRATION_STEPS),0.6);
+        assert_eq!(step(Config::default().controller_vibration,0,VIBRATION_STEPS,VIBRATION_STEPS),Config::default().controller_vibration);
+        assert_eq!(step(Config::default().deadzone,0,DEADZONE_STEPS,DEADZONE_STEPS/2),Config::default().deadzone);
+        assert_eq!(step(1.0,1,VIBRATION_STEPS,VIBRATION_STEPS),1.0);
+        let mut deadzone=0.0;let mut vibration=0.0;
+        for _ in 0..DEADZONE_STEPS {
+            deadzone=step(deadzone,1,DEADZONE_STEPS,DEADZONE_STEPS/2);vibration=step(vibration,1,VIBRATION_STEPS,VIBRATION_STEPS);
+            let c=Config{deadzone,controller_vibration:vibration,..Config::default()};
+            assert_eq!(Config::from_settings(&c.settings_text()),c);
+            assert!(!c.settings_text().contains("0000"));
+        }
+    }
+
+    #[test]
+    fn settings_rows_fit_above_the_help_text() {
+        assert!(ROW_TOP+SETTINGS_ROWS*ROW_HEIGHT<=480);
     }
 
     #[test]

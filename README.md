@@ -47,13 +47,14 @@ your IPA. That folder is created during the build; it is not part of this reposi
   afterburner and stall feedback. Hardware vibration was reported working by the
   project owner; device coverage remains limited.
 - F4 settings for output size/fullscreen, internal resolution, filtering,
-  mobile-button visibility and keyboard/mouse options. Manual Save and optional
+  mobile-button visibility, keyboard/mouse options, controller stick deadzone
+  and vibration strength. Manual Save and optional
   Auto-save are available. Internal resolution/filtering/asset mode apply after
   restart; output-size/fullscreen changes are live.
 - Mobile flight buttons default Off, with the original HUD and menus retained.
 - F5 hardware/API, game/display FPS and frame-time overlay.
 - Optional enhanced-asset loading code. The private enhanced texture, text and
-  movie pack is excluded; the staging script selects original assets by default.
+  movie pack is excluded; original assets are the default.
 
 ## Controls
 
