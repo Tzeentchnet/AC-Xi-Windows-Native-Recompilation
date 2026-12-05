@@ -700,6 +700,9 @@ impl Environment {
                 .accept()
                 .map_err(|e| format!("Could not accept connection: {e}"))?;
             echo!("Debugger client connected on {}.", client_addr);
+            if !cpu::exact_step() {
+                echo!("Note: this build charges ticks per basic block, so a single step runs to the end of the block. Rebuild with -ExactStep for exact stepping.");
+            }
             env.gdb_server = Some(Box::new(gdb::GdbServer::new(client)));
         }
 

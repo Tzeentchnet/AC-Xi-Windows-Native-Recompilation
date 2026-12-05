@@ -7,6 +7,9 @@ param(
     [switch]$Offline,
     [switch]$ReuseGenerated,
     [switch]$RunTests,
+    # Charge ticks per instruction instead of per basic block, so gdb single
+    # steps are exact. Slower; for debugging sessions only.
+    [switch]$ExactStep,
     # Translate only the public runtime dylibs. Needs no IPA and cannot run
     # the game; for CI and contributors without the game. Uses separate output
     # folders so it never replaces a real build.
@@ -52,12 +55,15 @@ if ($PublicOnly) {
     $base = Join-Path $PSScriptRoot 'local/generated-public-base'
     & $Python (Join-Path $PSScriptRoot 'tools/aot/generate_aot.py') $base --public-only --runtime (Join-Path $PSScriptRoot 'runtime') --full
     if ($LASTEXITCODE -ne 0) { throw 'Public translation failed.' }
-    & $Python (Join-Path $PSScriptRoot 'tools/aot/generate_blocks.py') $base $env:ACXI_AOT_GENERATED
+    $blockArgs = @((Join-Path $PSScriptRoot 'tools/aot/generate_blocks.py'),$base,$env:ACXI_AOT_GENERATED)
+    if ($ExactStep) { $blockArgs += '--exact-step' }
+    & $Python @blockArgs
     if ($LASTEXITCODE -ne 0) { throw 'Public block generation failed.' }
 } else {
     $ipa = (Resolve-Path -LiteralPath $IpaPath).Path
     $prepareArgs = @((Join-Path $PSScriptRoot 'tools/prepare.py'),$ipa)
     if ($ReuseGenerated) { $prepareArgs += '--reuse-generated' }
+    if ($ExactStep) { $prepareArgs += '--exact-step' }
     & $Python @prepareArgs
     if ($LASTEXITCODE -ne 0) { throw 'Preparing private game input failed.' }
 }

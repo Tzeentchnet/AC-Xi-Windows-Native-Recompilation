@@ -86,6 +86,10 @@ jobs:
         run: |
           $env:PATH = (Join-Path $env:RUNNER_TEMP 'llvm-mingw/bin') + ';' + $env:PATH
           python tools/aot/difftest.py --jobs 4
+      - name: Block transformation test (public dylibs)
+        run: |
+          $env:PATH = (Join-Path $env:RUNNER_TEMP 'llvm-mingw/bin') + ';' + $env:PATH
+          python tools/aot/blocktest.py --jobs 4
       - name: Upload difftest report
         if: always()
         uses: actions/upload-artifact@v4

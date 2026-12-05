@@ -89,3 +89,33 @@ as failures:
 LDREX/STREX are not covered. With the default 8 states per encoding, the full
 corpus (about 59,000 encodings) takes about a minute. Run it after any change to
 `generate_aot.py` or to the header helpers.
+
+## Checking the block transformation
+
+`generate_blocks.py` turns the translator's per-instruction cases into page
+functions with direct jumps, and it charges the tick budget once per basic
+block. `tools/aot/blocktest.py` checks that transformation. It generates each
+page twice, once with `--exact-step` (a budget check on every instruction) and
+once without. It compiles both versions into one test program per page and runs
+them from every label, starting from random register, flag, FPSCR and memory
+states. For each run it checks:
+
+- Both versions end with the same registers, flags, memory, result and remaining
+  ticks.
+- A single step (budget 1) in the block version matches the exact version run
+  for the length of that block.
+
+Ticks are not compared after a memory error, because that error stops a block
+that has already been charged in full. Runs that use up the whole budget are
+skipped.
+
+```powershell
+$env:PATH = 'C:\Tools\llvm-mingw\bin;' + $env:PATH
+python tools/aot/blocktest.py                          # public dylibs, about 30 s
+python tools/aot/blocktest.py local/generated-base --work local/blocktest-game
+```
+
+By default it tests the public-only translation (`local/generated-public-base`,
+written by `build.ps1 -PublicOnly`). It needs no Unicorn. The exit code is
+non-zero when any page differs. Run it after any change to `generate_blocks.py`.
+Port hooks are not covered, because they are applied after this step.

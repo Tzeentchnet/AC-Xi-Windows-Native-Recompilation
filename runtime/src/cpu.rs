@@ -11,7 +11,15 @@
 
 use crate::abi::GuestFunction;
 use crate::mem::{GuestUSize, Mem};
-use touchHLE_aot_wrapper::{acxi_aot_clear_exclusive, acxi_aot_run, AcxiAotContext};
+use touchHLE_aot_wrapper::{
+    acxi_aot_clear_exclusive, acxi_aot_exact_step, acxi_aot_run, AcxiAotContext,
+};
+
+/// Whether [Cpu::run_or_step] without ticks executes exactly one instruction.
+/// Builds that charge ticks per basic block step to the end of the block.
+pub fn exact_step() -> bool {
+    unsafe { acxi_aot_exact_step() }
+}
 
 type VAddr = u32;
 pub type CpuContext = AcxiAotContext;
@@ -166,9 +174,13 @@ impl Cpu {
     ///
     /// If `ticks` is [Some], it is used as an abstract time limit. The value
     /// will be reduced proportionately with the amount of ticks expended.
+    /// Ticks are charged when a basic block is entered, for the whole block;
+    /// if the block needs more than remain, it still runs and `ticks` becomes
+    /// 0.
     ///
-    /// If `ticks` is [None], the CPU executes only a single instruction. This
-    /// is also known as "stepping".
+    /// If `ticks` is [None], the CPU steps: it executes a single instruction
+    /// if [exact_step] is true, or else runs to the end of the current basic
+    /// block.
     ///
     /// This will return either because the CPU ran out of time, or because
     /// something else happened which requires attention from the host.

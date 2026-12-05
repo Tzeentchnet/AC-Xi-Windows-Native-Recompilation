@@ -59,6 +59,12 @@ builds, `-ReuseGenerated` verifies the IPA, generator identity and generated-fil
 hashes before reusing translations. Omit that switch after changing the
 translator or hooks. A source change never requires altering the original IPA.
 
+The translated code charges its tick budget once per basic block, not per
+instruction. As a result, a gdb single step (`stepi`) runs to the end of the
+current block. For a debugging session that needs exact single steps, build with
+`-ExactStep`. That build charges every instruction and runs slower. Switching
+between the two modes regenerates the translation.
+
 The EXE is `local/target/x86_64-pc-windows-gnullvm/release/touchHLE.exe`.
 Its filename retains the runtime crate's upstream name; the playable staging step
 copies it as `ACXiNative.exe`.
@@ -77,8 +83,8 @@ build together, and it runs the runtime tests. Output goes to
 normal build. Port hooks are not applied, because they patch game pages.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs this build, the runtime tests,
-`tools/aot/difftest.py` on the public dylibs, and `tools/audit_release.py` on
-every push. The audit job fails if `SOURCE_MANIFEST.json` is out of date.
+`tools/aot/difftest.py` and `tools/aot/blocktest.py` on the public dylibs, and
+`tools/audit_release.py` on every push. The audit job fails if `SOURCE_MANIFEST.json` is out of date.
 
 ## Graphics dependency and private playable install
 

@@ -4,8 +4,8 @@
     "sha256": "71d24011f3c88606caab7497941d5af9d257722ff24e7a705902f667b45a05b1"
   },
   ".github/workflows/ci.yml": {
-    "bytes": 3541,
-    "sha256": "1bf178a9a6499afb6070500e5d32a5841f1d32f9de0f3c3038efbaec162f49d2"
+    "bytes": 3747,
+    "sha256": "89005506aeb6e39a99f7b253aba87862d37c6105a9955d4a6a73da50aa27408f"
   },
   ".gitignore": {
     "bytes": 313,
@@ -24,8 +24,8 @@
     "sha256": "bd0a3e6166be6be97ac605ecd8274adc5bdc1397cd356ffc8cea4707bdd9ec3c"
   },
   "build.ps1": {
-    "bytes": 4896,
-    "sha256": "ca4759512bd4a36eff4428f4dc514064aa2115b9f1ae66cf1f5cddceba8ce179"
+    "bytes": 5196,
+    "sha256": "0b161673ad15ec7d8bd937d77e65150b899f6f819bffd4539f09bcb766f13453"
   },
   "dependencies/angle.json": {
     "bytes": 1889,
@@ -40,16 +40,16 @@
     "sha256": "def36be962afad19b80b8f8fad5042a7d93fa791038500b8fafcc9d65226d02c"
   },
   "docs/BUILDING.md": {
-    "bytes": 4959,
-    "sha256": "c4a8854ce857b6d1f603c90d5e8336a9a38f898d766963639755102b179cefa7"
+    "bytes": 5350,
+    "sha256": "89f29da32fa9b412635bd5ad0b8ac303565cc992edd6cae096704a6613f4f07e"
   },
   "docs/CHANGES.md": {
     "bytes": 1642,
     "sha256": "36db1dc7bcabc61c4bf6688d9d1881de3599aa5caecde3270968d3a562acd4eb"
   },
   "docs/PUBLISHING.md": {
-    "bytes": 3983,
-    "sha256": "43fa8cc9e2ca70f52c4e093c6636abe9d89f3995dfa30be11ceb20f7acaa77e7"
+    "bytes": 5424,
+    "sha256": "cc8062dc7f8931c30412418d484ff25945fce6258d8e2085cbca2c33013d2d7b"
   },
   "docs/SOFTFLOAT_UPSTREAM.txt": {
     "bytes": 186,
@@ -168,8 +168,8 @@
     "sha256": "82b2713eb3588c93a37bbd52afbdd300c913dc84a1619b698c37ff79a57ac646"
   },
   "runtime/src/cpu.rs": {
-    "bytes": 8029,
-    "sha256": "93ce4475e944ecad1f027af848ba24492adbd4de4cce08c3d3227eecf83d2fb4"
+    "bytes": 8504,
+    "sha256": "d72313a8356d48d1c7e4aadfe69c24e98c4943cc5f277ae1484a2cfca9cf4dfa"
   },
   "runtime/src/cpu/aot_wrapper/Cargo.toml": {
     "bytes": 346,
@@ -180,8 +180,8 @@
     "sha256": "f002d5aca3aff8889657b448ed32f033c1da35408021be69ffdb4aa69a2e3199"
   },
   "runtime/src/cpu/aot_wrapper/lib.rs": {
-    "bytes": 1619,
-    "sha256": "72d7bc9a8099a51149b1b8a09be08377fae59a229c4bbc6e4b6b75c3274f6d39"
+    "bytes": 1887,
+    "sha256": "1183b462d2aedfa510e6789f52ae2b7bfceca2ad7e8c46a1beaaf5fd41ab92ae"
   },
   "runtime/src/cpu/aot_wrapper/vfp/acxi_softfloat.c": {
     "bytes": 5910,
@@ -212,8 +212,8 @@
     "sha256": "889dd1a519462d001c9488d2e5f6174750cde60c8cfa1049b8b1a63f4d881243"
   },
   "runtime/src/environment.rs": {
-    "bytes": 83501,
-    "sha256": "b43415b7112fe9ccc47c7251886de1a0d35986dd0908eb4b707a10d6ceb375ed"
+    "bytes": 83716,
+    "sha256": "a458f24c1eac793a8af47217c027de53f5ab35f984fe4a6e90253e362cf6c3d1"
   },
   "runtime/src/environment/mutex.rs": {
     "bytes": 10265,
@@ -9891,6 +9891,14 @@
     "bytes": 293765,
     "sha256": "e7b8b741ec57e38ec8adad7034c12d4bb55c8d1224a0c58dd00694bd5d924f56"
   },
+  "tools/aot/blocktest.c": {
+    "bytes": 6333,
+    "sha256": "684bc66ac313957ee6423c9e642b305f9178e8c7669777f659eddf4fac8af7e0"
+  },
+  "tools/aot/blocktest.py": {
+    "bytes": 6425,
+    "sha256": "0b911bfdc0d4b9a1482c347c0c3395e820ca595f0b6a26ed824b3ffeb34bc0ed"
+  },
   "tools/aot/difftest.py": {
     "bytes": 24995,
     "sha256": "fb371093f49c30fd2d6573a64ea3045c967fd6d1c9b0c01561d1dfffd6f46d83"
@@ -9900,8 +9908,8 @@
     "sha256": "59693813e44bea75840edc91605f4d939f0a9d737e75b4e9ffb518bbc5a0b3ef"
   },
   "tools/aot/generate_blocks.py": {
-    "bytes": 6608,
-    "sha256": "f7ba50aa014124fc17665026b230720836e17f27f1e6ab74e6d850329dd50b25"
+    "bytes": 9022,
+    "sha256": "f8cf2b9a03e9dc3812b14665eaa4d3d33b26cabf68ada5d830cbf50e5cf82da2"
   },
   "tools/aot/macho_aot.py": {
     "bytes": 12303,
@@ -9916,8 +9924,8 @@
     "sha256": "22db862481fa2fc8c621dd097ca00d99d195e8fdfed1cc03faf53efaa803c29a"
   },
   "tools/apply_port_hooks.py": {
-    "bytes": 10226,
-    "sha256": "8e2f7972b2e9d1f672ebfa891362a9ffdbdc9bd309f495ba3d4d4c7c3e2fc777"
+    "bytes": 10286,
+    "sha256": "0916426ecd3abfb57d15e447e26af6e4886ec1bfe2c944217074b6a37acfbe70"
   },
   "tools/audit_release.py": {
     "bytes": 7132,
@@ -9928,8 +9936,8 @@
     "sha256": "31b7db11364738ca9c138083eb6011e245180a16d17f3abf3960169b684975d3"
   },
   "tools/prepare.py": {
-    "bytes": 6109,
-    "sha256": "1215910bb9883ddae06113e1ad010add2a1d5000002111f0c6406617f47f2acb"
+    "bytes": 6349,
+    "sha256": "1d08cc0b1e6e083324bedb052e59aa56c36c4e200c9e694744683a19680d6a7e"
   },
   "tools/stage_local.py": {
     "bytes": 3092,

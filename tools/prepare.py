@@ -71,6 +71,8 @@ def main():
     parser.add_argument("ipa", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "local")
     parser.add_argument("--reuse-generated", action="store_true")
+    parser.add_argument("--exact-step", action="store_true",
+                        help="charge ticks per instruction so gdb single steps are exact (slower)")
     args = parser.parse_args()
     import capstone
     if importlib.metadata.version("capstone") != "5.0.9":
@@ -99,7 +101,7 @@ def main():
     for path in sorted(generator_files):
         source_hash.update(path.relative_to(ROOT).as_posix().encode())
         source_hash.update(path.read_bytes())
-    identity = {"ipa_sha256": ipa_hash, "generator_sha256": source_hash.hexdigest()}
+    identity = {"ipa_sha256": ipa_hash, "generator_sha256": source_hash.hexdigest(), "exact_step": args.exact_step}
     marker = output / "generation.json"
     generated = output / "generated"
     if args.reuse_generated and marker.is_file():
@@ -114,7 +116,7 @@ def main():
     def run(script, *arguments):
         subprocess.run([sys.executable, str(ROOT / "tools" / script), *map(str, arguments)], check=True)
     run("aot/generate_aot.py", output / "generated-base", "--ipa", args.ipa.resolve(), "--runtime", ROOT / "runtime", "--full")
-    run("aot/generate_blocks.py", output / "generated-base", generated)
+    run("aot/generate_blocks.py", output / "generated-base", generated, *(["--exact-step"] if args.exact_step else []))
     run("apply_port_hooks.py", generated)
     files = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
              for path in sorted(generated.iterdir()) if path.is_file()}

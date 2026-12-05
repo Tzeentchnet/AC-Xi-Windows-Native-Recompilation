@@ -34,6 +34,10 @@ const _: () = assert!(std::mem::offset_of!(AcxiAotContext, fpscr) == 324);
 
 extern "C" {
     pub fn acxi_aot_clear_exclusive();
+    /// Whether the translation charges the tick budget per instruction
+    /// (generate_blocks.py --exact-step). If not, the budget is charged per
+    /// basic block, and a single step runs to the end of the current block.
+    pub fn acxi_aot_exact_step() -> bool;
     /// Runs only statically compiled application/library code and the exact
     /// dynamic-linker bridge patterns. Never interprets unknown game code.
     /// Returns -1 budget/step, -2 memory error, -3 unsupported instruction,
