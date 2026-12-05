@@ -62,6 +62,8 @@ def audit():
             allowed = (name in ROOT_FILES or
                        (parts[0] in ("docs", "licenses", "dependencies") and path.suffix in (".md", ".txt", ".json")) or
                        (parts[0] == "tools" and path.suffix in (".py", ".c")) or
+                       (name.startswith("packaging/windows-setup/") and len(parts) == 3 and
+                        path.suffix in (".bat", ".ps1", ".txt")) or
                        (name.startswith("runtime/src/") and path.suffix in SOURCE_SUFFIXES) or
                        (name.startswith("runtime/.cargo/") and path.suffix == ".toml") or
                        (len(parts) == 2 and parts[0] == "runtime" and parts[1] in RUNTIME_FILES))

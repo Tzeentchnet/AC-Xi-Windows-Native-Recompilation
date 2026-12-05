@@ -1,7 +1,7 @@
 {
   ".gitattributes": {
-    "bytes": 358,
-    "sha256": "22e3c6b85941119f161f299292817beb237dc8697a2d1bc6479dd44cf6fef5e0"
+    "bytes": 378,
+    "sha256": "71d24011f3c88606caab7497941d5af9d257722ff24e7a705902f667b45a05b1"
   },
   ".gitignore": {
     "bytes": 313,
@@ -71,6 +71,22 @@
     "bytes": 11661,
     "sha256": "43c0a37e6a0fa7ff3c843b3ec5a4fac84b712558ddac103fbd4c1649662a9ece"
   },
+  "packaging/windows-setup/Play-ACXi.bat": {
+    "bytes": 725,
+    "sha256": "8b68b750147c1d1cdf851b1b35969c19857a65c4b2c513df39ef790491d44aaf"
+  },
+  "packaging/windows-setup/README.txt": {
+    "bytes": 1189,
+    "sha256": "04ee7a07d39667e08ae3c592545e16034f3e7e78180a07af3dce657a5a951e96"
+  },
+  "packaging/windows-setup/Setup-ACXi.bat": {
+    "bytes": 732,
+    "sha256": "62199f8a2d86dd5131b9df265b8d646ff6efbddb0eda9c6707d0ed10a323c720"
+  },
+  "packaging/windows-setup/setup.ps1": {
+    "bytes": 7103,
+    "sha256": "535644bfc78871fc50bc15c59393944a957f4d1128126a594cfad29721f85270"
+  },
   "requirements.txt": {
     "bytes": 16,
     "sha256": "444b0e025e24a5e6f929c18414d89ddc6ca019a16122dab15c720c9e56981b67"
@@ -104,8 +120,8 @@
     "sha256": "222e5dfa0be7706b8f683cd4f4f5a856f289f92ecf005d5c0f24e3f87dcbf0e0"
   },
   "runtime/gamecontrollerdb.txt": {
-    "bytes": 231344,
-    "sha256": "645e649b17a6009b3eea308e3398311b3f095fa23dfdbfc3d70115600e34d7ba"
+    "bytes": 233074,
+    "sha256": "42b856bc9bbd87385ad39f17ddc0af7e47a1fcbe8762d8ff0ee7c8fda7b5803c"
   },
   "runtime/src/abi.rs": {
     "bytes": 26832,
@@ -9896,8 +9912,8 @@
     "sha256": "820027850b6a8611699d0ed939253287fa469bf1bd61b3a8168d7d9ccf812ccf"
   },
   "tools/audit_release.py": {
-    "bytes": 6860,
-    "sha256": "876c328e3c7e2455ef1ce9c6a9230699a130fd57d42b597b408b77e0c2aa1d35"
+    "bytes": 7020,
+    "sha256": "9739b530a82209980ac995c1a41317ec934bc14faccf10e3953ad30c74fc6618"
   },
   "tools/fetch_angle.py": {
     "bytes": 1983,
@@ -9910,5 +9926,9 @@
   "tools/stage_local.py": {
     "bytes": 3092,
     "sha256": "9cf1811b731bb68d0f02d24438d130f38f041729d022528931fa2d459fbc46dc"
+  },
+  "tools/update_gamecontrollerdb.py": {
+    "bytes": 2228,
+    "sha256": "c595f4fc6fb6a0e6eebdf4cff3eb780d80c0c46f58601a7007b746e439ffee0a"
   }
 }
