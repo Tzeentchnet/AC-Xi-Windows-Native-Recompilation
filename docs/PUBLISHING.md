@@ -29,3 +29,32 @@ instructions. It is not included in this repository or the source ZIP. Keep it
 local; each player builds their own copy from their own IPA.
 
 The build, staging and auditing scripts do not upload anything to GitHub.
+
+## Windows setup package
+
+The player package (`ACXi-Windows-Setup.zip` on the Releases page) has this layout:
+
+```text
+ACXi-Windows-Setup/
+  Setup-ACXi.bat  setup.ps1  Play-ACXi.bat  README.txt   from packaging/windows-setup/
+  source/         this repository
+  tools-bundle/   python, llvm-mingw, rust, cargo-home, cmake, ninja, angle
+```
+
+The four top-level files are kept in `packaging/windows-setup/`. `setup.ps1`
+must run on Windows PowerShell 5.1, so keep it ASCII and avoid PowerShell 7
+syntax. `.gitattributes` checks the `.bat` files out with CRLF line endings,
+which `cmd.exe` needs.
+
+## Refreshing controller mappings
+
+`runtime/gamecontrollerdb.txt` holds the unmodified Windows lines from
+[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB). Download
+the upstream `gamecontrollerdb.txt`, then run:
+
+```powershell
+python tools/update_gamecontrollerdb.py path\to\gamecontrollerdb.txt
+```
+
+The header records the upstream Git blob id. Then run the audit again so that
+`SOURCE_MANIFEST.json` is up to date.

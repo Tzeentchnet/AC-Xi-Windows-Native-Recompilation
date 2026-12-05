@@ -44,8 +44,8 @@
     "sha256": "36db1dc7bcabc61c4bf6688d9d1881de3599aa5caecde3270968d3a562acd4eb"
   },
   "docs/PUBLISHING.md": {
-    "bytes": 1477,
-    "sha256": "c1034c39ac21d96a5c321d8cbc8c4a26a001055f3c662bf08a0f0284d73af8ae"
+    "bytes": 2512,
+    "sha256": "41c8e73d970b6446377b6ec99db07e9e5a4eacc0480cb227c6e6d42eaa0f3fd6"
   },
   "docs/SOFTFLOAT_UPSTREAM.txt": {
     "bytes": 186,
@@ -72,8 +72,8 @@
     "sha256": "43c0a37e6a0fa7ff3c843b3ec5a4fac84b712558ddac103fbd4c1649662a9ece"
   },
   "packaging/windows-setup/Play-ACXi.bat": {
-    "bytes": 725,
-    "sha256": "8b68b750147c1d1cdf851b1b35969c19857a65c4b2c513df39ef790491d44aaf"
+    "bytes": 914,
+    "sha256": "9a39593b5e06e477e187590d7cf8a5bb18ef2837223c6ea3bceb225093d64256"
   },
   "packaging/windows-setup/README.txt": {
     "bytes": 1189,
