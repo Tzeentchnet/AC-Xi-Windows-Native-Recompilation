@@ -7,15 +7,6 @@ get native hooks; original generated pages are retained for comparison.
 from pathlib import Path
 import argparse,hashlib,json,re
 root=Path(__file__).resolve().parent
-parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('generated',type=Path)
-parser.add_argument('--backup',type=Path)
-args=parser.parse_args()
-generated=args.generated.resolve()
-backup=args.backup.resolve() if args.backup else generated.parent/'hook-originals'
-backup.mkdir(parents=True,exist_ok=True)
-old_manifest=json.loads((backup/'manifest.json').read_text()) if (backup/'manifest.json').exists() else []
-old_hashes={item['page']:item.get('generated_sha256') for item in old_manifest}
 hooks={
     # PlayerMove normal simulation path, after weapons and physics. STATE_PL
     # +0xbc is the original afterburner blend; +0x21c bit 3 is stall.
@@ -118,33 +109,53 @@ extra_hooks={
     # three-view action still includes an unsupported cockpit (1).
     'page_0001e.c':[(0x1e2b4,'if((acxi_native_flight_buttons()&256u) && c->regs[5]==1u)c->regs[5]=2u;')],
 }
-manifest=[]
-for name,(decl,pc,code) in hooks.items():
-    path=generated/name
-    saved=backup/name
-    current=path.read_text()
-    # An unhooked page is fresh generator output and is the authoritative
-    # original; refresh a stale backup so generator changes can be applied.
-    if 'ACXI_NATIVE_PORT_HOOK' not in current:
-        if not saved.exists() or saved.read_text()!=current:saved.write_text(current)
-    elif not saved.exists():raise RuntimeError('Missing original page backup')
-    original=saved.read_text()
-    pattern=rf'(L_{pc:x}: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
-    modified,n=re.subn(pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+code+'\n',original)
-    if n!=1:raise RuntimeError(f'Entry changed: {name} {pc:x}')
-    for extra_pc,extra_code in extra_hooks.get(name,[]):
-        extra_pattern=rf'(L_{extra_pc:x}: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
-        modified,n=re.subn(extra_pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+extra_code+'\n',modified)
-        if n!=1:raise RuntimeError(f'Entry changed: {name} {extra_pc:x}')
-    modified=decl+modified
-    allowed=[original,modified]
-    if name=='page_0008b.c':
-        old_decl='extern void acxi_observe_menu_table(const unsigned char*,unsigned int);\n'
-        old_code='if(c->regs[1]>=4096u && c->regs[2]<=128u && (uint64_t)c->regs[1]+(uint64_t)c->regs[2]*20u<=0x100000000ull)acxi_observe_menu_table(m+c->regs[1],c->regs[2]);'
-        old_pattern=r'(L_8bd54: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
-        allowed.append(old_decl+re.sub(old_pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+old_code+'\n',original))
-    if current not in allowed and hashlib.sha256(current.encode()).hexdigest()!=old_hashes.get(name):raise RuntimeError(f'Unexpected local changes in {path}')
-    if current!=modified:path.write_text(modified)
-    manifest.append({'page':name,'original_sha256':hashlib.sha256(original.encode()).hexdigest(),'generated_sha256':hashlib.sha256(modified.encode()).hexdigest(),'hook_entry':hex(pc),'hook':code,'additional_hooks':[(hex(p),c) for p,c in extra_hooks.get(name,[])]})
-(backup/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
-print('Native port hooks checked: flight buttons, view action, right-stick camera and vibration events; paid aircraft/mission ownership; menu rectangles; touch-button drawing; phone hint drawing')
+
+
+def apply(generated,backup):
+    """Insert the native hooks into the generated pages and record them in backup/manifest.json."""
+    backup.mkdir(parents=True,exist_ok=True)
+    old_manifest=json.loads((backup/'manifest.json').read_text()) if (backup/'manifest.json').exists() else []
+    old_hashes={item['page']:item.get('generated_sha256') for item in old_manifest}
+    manifest=[]
+    for name,(decl,pc,code) in hooks.items():
+        path=generated/name
+        saved=backup/name
+        current=path.read_text()
+        # An unhooked page is fresh generator output and is the authoritative
+        # original; refresh a stale backup so generator changes can be applied.
+        if 'ACXI_NATIVE_PORT_HOOK' not in current:
+            if not saved.exists() or saved.read_text()!=current:saved.write_text(current)
+        elif not saved.exists():raise RuntimeError('Missing original page backup')
+        original=saved.read_text()
+        pattern=rf'(L_{pc:x}: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
+        modified,n=re.subn(pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+code+'\n',original)
+        if n!=1:raise RuntimeError(f'Entry changed: {name} {pc:x}')
+        for extra_pc,extra_code in extra_hooks.get(name,[]):
+            extra_pattern=rf'(L_{extra_pc:x}: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
+            modified,n=re.subn(extra_pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+extra_code+'\n',modified)
+            if n!=1:raise RuntimeError(f'Entry changed: {name} {extra_pc:x}')
+        modified=decl+modified
+        allowed=[original,modified]
+        if name=='page_0008b.c':
+            old_decl='extern void acxi_observe_menu_table(const unsigned char*,unsigned int);\n'
+            old_code='if(c->regs[1]>=4096u && c->regs[2]<=128u && (uint64_t)c->regs[1]+(uint64_t)c->regs[2]*20u<=0x100000000ull)acxi_observe_menu_table(m+c->regs[1],c->regs[2]);'
+            old_pattern=r'(L_8bd54: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
+            allowed.append(old_decl+re.sub(old_pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+old_code+'\n',original))
+        if current not in allowed and hashlib.sha256(current.encode()).hexdigest()!=old_hashes.get(name):raise RuntimeError(f'Unexpected local changes in {path}')
+        if current!=modified:path.write_text(modified)
+        manifest.append({'page':name,'original_sha256':hashlib.sha256(original.encode()).hexdigest(),'generated_sha256':hashlib.sha256(modified.encode()).hexdigest(),'hook_entry':hex(pc),'hook':code,'additional_hooks':[(hex(p),c) for p,c in extra_hooks.get(name,[])]})
+    (backup/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('generated',type=Path)
+    parser.add_argument('--backup',type=Path)
+    args=parser.parse_args()
+    generated=args.generated.resolve()
+    apply(generated,args.backup.resolve() if args.backup else generated.parent/'hook-originals')
+    print('Native port hooks checked: flight buttons, view action, right-stick camera and vibration events; paid aircraft/mission ownership; menu rectangles; touch-button drawing; phone hint drawing')
+
+
+if __name__=='__main__':
+    main()

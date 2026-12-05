@@ -9912,8 +9912,8 @@
     "sha256": "22db862481fa2fc8c621dd097ca00d99d195e8fdfed1cc03faf53efaa803c29a"
   },
   "tools/apply_port_hooks.py": {
-    "bytes": 10027,
-    "sha256": "8c5c5a28104f18de454f814396f8c9e36d03003b3a2ed2df6e3b5fc39c9aad89"
+    "bytes": 10226,
+    "sha256": "8e2f7972b2e9d1f672ebfa891362a9ffdbdc9bd309f495ba3d4d4c7c3e2fc777"
   },
   "tools/audit_release.py": {
     "bytes": 7020,
