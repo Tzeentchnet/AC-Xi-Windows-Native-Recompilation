@@ -143,6 +143,8 @@ class Emitter:
         return f'aot_s{"f" if k=="s" else "d"}(c,{n},({expr}));'
     def floatop(self,base,suffix):
         ops=self.ins.operands
+        # Fail closed on forms the emitter would otherwise silently mistranslate.
+        if any(getattr(o,'vector_index',-1)!=-1 for o in ops):raise Unsupported('vector lane operand '+self.ins.op_str)
         if base in ('vldr','vstr'):
             before,after=self.mem(1);kind,n=self.freg(ops[0]);width=32 if kind=='s' else 64
             op=self.fset(ops[0],f'LD{width}(addr)',True) if base=='vldr' else f'ST{width}(addr,{self.fraw(ops[0])});'
@@ -159,6 +161,7 @@ class Emitter:
             if self.ins.writeback or implicit:lines.append(f'c->regs[{rn}]=base{"-" if dec else "+"}{size}u;')
             return lines
         if base=='vmov':
+            if suffix not in ('','f32','f64'):raise Unsupported('vmov.'+suffix)
             if len(ops)==2:
                 d,s=ops
                 if self.is_freg(d):
@@ -170,19 +173,31 @@ class Emitter:
                 if self.is_freg(ops[0]):return [self.fset(ops[0],f'(uint64_t){self.r(ops[1].reg)}|((uint64_t){self.r(ops[2].reg)}<<32)',True)]
                 return [f'wide={self.fraw(ops[2])};',self.assign(ops[0].reg,'(uint32_t)wide'),self.assign(ops[1].reg,'(uint32_t)(wide>>32)')]
         if base=='vmrs':
+            if not self.ins.op_str.endswith('fpscr'):raise Unsupported('vmrs '+self.ins.op_str)
             if self.ins.reg_name(ops[0].reg)=='apsr_nzcv':return ['c->cpsr=(c->cpsr&0x0fffffffu)|(c->fpscr&0xf0000000u);']
             return [self.assign(ops[0].reg,'c->fpscr')]
-        if base=='vmsr':return [f'c->fpscr={self.r(ops[1].reg)};']
+        if base=='vmsr':
+            if not self.ins.op_str.startswith('fpscr'):raise Unsupported('vmsr '+self.ins.op_str)
+            return [f'c->fpscr={self.r(ops[1].reg)};']
         if base in ('vcmp','vcmpe'):
+            if suffix not in ('f32','f64') or len(ops)!=2:raise Unsupported(base+'.'+suffix+' '+self.ins.op_str)
             is64=int(self.freg(ops[0])[0]=='d');right=self.fraw(ops[1]) if self.is_freg(ops[1]) else '0'
             return [f'acxi_vfp_compare(&c->fpscr,{self.fraw(ops[0])},{right},{is64},{int(base=="vcmpe")});']
         if base in ('vcvt','vcvtr'):
-            ds,ss=suffix.split('.')[:2];raw=self.fraw(ops[1])
+            types=suffix.split('.')
+            # A third operand is a fixed-point #fbits scale, which this path ignores.
+            if len(types)!=2 or len(ops)!=2:raise Unsupported(base+'.'+suffix+' '+self.ins.op_str)
+            ds,ss=types;ints=('s32','u32');floats=('f32','f64')
+            if ds not in ints+floats or ss not in ints+floats or ds==ss or (ds in ints and ss in ints):raise Unsupported(base+'.'+suffix)
+            if base=='vcvtr' and ds not in ints:raise Unsupported(base+'.'+suffix)
+            raw=self.fraw(ops[1])
             if ss in ('s32','u32'):expr=f'acxi_int_to_vfp(&c->fpscr,{raw},{int(ss=="u32")},{int(ds=="f64")})'
             elif ds in ('s32','u32'):expr=f'acxi_vfp_to_int(&c->fpscr,{raw},{int(ss=="f64")},{int(ds=="u32")},{int(base=="vcvt")})'
             else:expr=f'acxi_vfp_convert(&c->fpscr,{raw},{int(ss=="f64")})'
             return [self.fset(ops[0],expr,True)]
         if base in ('vadd','vsub','vmul','vdiv','vmla','vmls','vnmla','vnmls','vnmul','vneg','vabs','vsqrt'):
+            unary=base in ('vneg','vabs','vsqrt')
+            if suffix not in ('f32','f64') or len(ops)!=(2 if unary else 3):raise Unsupported(base+'.'+suffix+' '+self.ins.op_str)
             a=self.fraw(ops[1]);b=self.fraw(ops[2]) if len(ops)>2 else '0';old=self.fraw(ops[0]);width=32 if suffix=='f32' else 64
             sign='0x80000000u' if width==32 else 'UINT64_C(0x8000000000000000)'
             fn=f'aot_fp{width}'
@@ -215,6 +230,7 @@ class Emitter:
         ops=ins.operands;flags=int(ins.update_flags) if thumb else (int.from_bytes(ins.bytes,'little')>>20)&1
         if base.startswith('v') or base in ('fldmiax','fstmdbx'):body=self.floatop(base,suffix)
         elif base in ('b','bl','blx','bx'):
+            if len(ops)!=1:raise Unsupported(base+' '+ins.op_str)
             call=base in ('bl','blx');exchange=base in ('bx','blx')
             target=f'0x{(ops[0].imm+self.image.slide)&0xffffffff:x}u' if ops[0].type==arm.ARM_OP_IMM else self.r(ops[0].reg)
             if base=='blx' and ops[0].type==arm.ARM_OP_IMM:target=f'({target}|{int(not thumb)}u)'
@@ -222,6 +238,7 @@ class Emitter:
             if call:body.append(f'c->regs[14]=0x{(self.pc+ins.size)|int(thumb):x}u;')
             body.append(f'aot_branch(c,v,{int(exchange)});')
         elif base in ('cbz','cbnz'):
+            if len(ops)!=2:raise Unsupported(base+' '+ins.op_str)
             target=ops[1].imm+self.image.slide
             body=[f'if({self.r(ops[0].reg)}{"==" if base=="cbz" else "!="}0)c->regs[15]=0x{target:x}u;']
         elif base in ('add','adc','sub','sbc','rsb','rsc','and','orr','eor','bic','mov','mvn','cmp','cmn','tst','teq','lsl','lsr','asr','ror','rrx'):
@@ -260,8 +277,11 @@ class Emitter:
                 if base=='strd':body.append(f'ST32(addr+4u,{self.r(ops[1].reg)});')
             body+=after
         elif base in ('push','pop','ldm','ldmia','ldmib','ldmda','ldmdb','stm','stmia','stmib','stmda','stmdb'):
+            # A32 S bit (^): user-bank transfer or exception return, not a plain LDM/STM.
+            if not thumb and (int.from_bytes(ins.bytes,'little')>>22)&1:raise Unsupported('user-bank/exception-return '+base+' '+ins.op_str)
             implicit=base in ('push','pop');rn=13 if implicit else self.regno(ops[0].reg);regs=ops if implicit else ops[1:];n=len(regs);load=base=='pop' or base.startswith('ldm')
             mode='db' if base=='push' else 'ia' if implicit or base in ('ldm','stm') else base[-2:]
+            if not n:raise Unsupported('empty register list')
             delta={'ia':0,'ib':4,'da':-4*(n-1),'db':-4*n}[mode]
             body=[f'base=c->regs[{rn}];addr=base+({delta});']
             if (ins.writeback or implicit) and load:body.append(f'c->regs[{rn}]=base{"-" if mode[0]=="d" else "+"}{4*n}u;')
@@ -295,8 +315,15 @@ class Emitter:
             v=self.r(ops[1].reg)
             expr=f'aot_clz({v})' if base=='clz' else f'(({v}&255u)<<24)|(({v}&65280u)<<8)|(({v}>>8)&65280u)|({v}>>24)' if base=='rev' else f'(({v}&0x00ff00ffu)<<8)|(({v}>>8)&0x00ff00ffu)' if base=='rev16' else f'(uint32_t)(int32_t)(int16_t)((({v}&255u)<<8)|(({v}>>8)&255u))'
             body=[self.assign(ops[0].reg,expr)]
-        elif base=='mrs':body=[self.assign(ops[0].reg,'c->cpsr')]
-        elif base=='msr':body=[f'c->cpsr=(c->cpsr&0x0fffffffu)|({self.r(ops[-1].reg)}&0xf0000000u);']
+        elif base=='mrs':
+            if len(ops)!=1 or 'spsr' in ins.op_str:raise Unsupported('mrs '+ins.op_str)
+            body=[self.assign(ops[0].reg,'c->cpsr')]
+        elif base=='msr':
+            # Only flag-field writes from a register are modelled.
+            target=ins.op_str.split(',')[0].strip()
+            mask=(int.from_bytes(ins.bytes,'little')>>16)&15 if not thumb else 8
+            if target not in ('apsr_nzcv','cpsr_f') or ops[-1].type!=arm.ARM_OP_REG or mask!=8:raise Unsupported('msr '+ins.op_str)
+            body=[f'c->cpsr=(c->cpsr&0x0fffffffu)|({self.r(ops[-1].reg)}&0xf0000000u);']
         elif base in ('nop','pld','yield','dmb','dsb','isb'):body=['/* architectural hint/barrier; guest threads are cooperatively scheduled */']
         elif base=='mcr':
             raw=int.from_bytes(ins.bytes,'little')
