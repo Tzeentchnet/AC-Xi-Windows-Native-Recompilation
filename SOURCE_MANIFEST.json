@@ -44,8 +44,8 @@
     "sha256": "36db1dc7bcabc61c4bf6688d9d1881de3599aa5caecde3270968d3a562acd4eb"
   },
   "docs/PUBLISHING.md": {
-    "bytes": 2512,
-    "sha256": "41c8e73d970b6446377b6ec99db07e9e5a4eacc0480cb227c6e6d42eaa0f3fd6"
+    "bytes": 3983,
+    "sha256": "eb02425cec289d49c6cc4183f98e1d8890c31f2ccb10e73894ccd53a88eb7c91"
   },
   "docs/SOFTFLOAT_UPSTREAM.txt": {
     "bytes": 186,
@@ -9887,13 +9887,17 @@
     "bytes": 293765,
     "sha256": "e7b8b741ec57e38ec8adad7034c12d4bb55c8d1224a0c58dd00694bd5d924f56"
   },
+  "tools/aot/difftest.py": {
+    "bytes": 24995,
+    "sha256": "fb371093f49c30fd2d6573a64ea3045c967fd6d1c9b0c01561d1dfffd6f46d83"
+  },
   "tools/aot/generate_aot.py": {
-    "bytes": 27944,
-    "sha256": "66d908bdc6ed761cb7f912afd1267c82a4291c77ecd1f13e193df5731b444ea0"
+    "bytes": 30654,
+    "sha256": "a9922d81668f4f7deeac4e1253246cd278434e0cfb8549f2600fa20169f912fa"
   },
   "tools/aot/generate_blocks.py": {
-    "bytes": 5427,
-    "sha256": "82bab3903849bc533da7821aa3d683a3314afd4fd1d3bcb3efe0b90ca963dc47"
+    "bytes": 5540,
+    "sha256": "a05751ebc4f783c7d958a3d1828e67560291cc0fb7156c4c92f9a927fa96f77d"
   },
   "tools/aot/macho_aot.py": {
     "bytes": 6682,
@@ -9908,8 +9912,8 @@
     "sha256": "22db862481fa2fc8c621dd097ca00d99d195e8fdfed1cc03faf53efaa803c29a"
   },
   "tools/apply_port_hooks.py": {
-    "bytes": 9673,
-    "sha256": "820027850b6a8611699d0ed939253287fa469bf1bd61b3a8168d7d9ccf812ccf"
+    "bytes": 10027,
+    "sha256": "8c5c5a28104f18de454f814396f8c9e36d03003b3a2ed2df6e3b5fc39c9aad89"
   },
   "tools/audit_release.py": {
     "bytes": 7020,

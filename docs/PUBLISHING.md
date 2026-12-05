@@ -58,3 +58,34 @@ python tools/update_gamecontrollerdb.py path\to\gamecontrollerdb.txt
 
 The header records the upstream Git blob id. Then run the audit again so that
 `SOURCE_MANIFEST.json` is up to date.
+
+## Checking translator changes
+
+`tools/aot/difftest.py` tests the ARM-to-C translator against a reference
+emulator. It takes every distinct instruction encoding the CFG finds, translates
+it with the real emitter, and compiles the result with the generated header and
+the vendored SoftFloat. It then runs each encoding from random register, flag,
+FPSCR, VFP and memory states, both natively and in Unicorn (QEMU, Cortex-A8). It
+compares registers, NZCVQ/GE/T, FPSCR, D0–D31, memory writes and the exit kind.
+
+It needs Unicorn (`python -m pip install unicorn==2.1.4`, only for this check)
+and a MinGW-w64 C compiler on PATH or passed with `--cc`. It needs no game
+files: by default the corpus is the guest dylibs in `runtime/`. Add the game
+with `--image` and the extracted executable or your IPA:
+
+```powershell
+$env:PATH = 'C:\Tools\llvm-mingw\bin;' + $env:PATH
+python tools/aot/difftest.py --image local/game/ACE-Xi.app/ACE-Xi
+```
+
+The exit code is non-zero when any encoding differs. Compiled tests and
+`report.json` go to `local/difftest/`. Two groups are reported but do not count
+as failures:
+
+- encodings in ARMv7 UNPREDICTABLE classes that compilers do not emit, which
+  appear where the CFG walks into data;
+- encodings the reference rejects as undefined.
+
+LDREX/STREX are not covered. With the default 8 states per encoding, the full
+corpus (about 53,000 encodings) takes about a minute. Run it after any change to
+`generate_aot.py` or to the header helpers.
