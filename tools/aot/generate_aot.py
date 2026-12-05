@@ -256,7 +256,10 @@ class Emitter:
                 expr={'and':'a&b','tst':'a&b','orr':'a|b','eor':'a^b','teq':'a^b','bic':'a&~b','mov':'b','mvn':'~b','lsl':'b','lsr':'b','asr':'b','ror':'b','rrx':'b'}[base]
             body.append(f'v={expr};')
             if base not in ('add','adc','sub','sbc','rsb','rsc','cmp','cmn') and (flags or comp):body.append('aot_logic(c,v,shc);')
-            if not comp:body.append(self.assign(ops[0].reg,'v'))
+            # A32 S-form writes to PC are exception returns (SUBS PC,LR etc.), not modelled.
+            if not comp and not thumb and flags and self.regno(ops[0].reg)==15:raise Unsupported('exception return '+ins.mnemonic+' '+ins.op_str)
+            # ARMv7 ALUWritePC interworks in A32 state (BXWritePC); in Thumb state it does not.
+            if not comp:body.append(self.assign(ops[0].reg,'v',not thumb))
         elif base in ('ldr','ldrb','ldrh','ldrsb','ldrsh','str','strb','strh','ldrd','strd','ldrex','strex','swp','swpb'):
             mi=next(i for i,o in enumerate(ops) if o.type==arm.ARM_OP_MEM);before,after=self.mem(mi);body=before
             if base=='ldrex':body.append(self.assign(ops[0].reg,'aot_ldrex(c,m,addr,null_size,&err)'))
