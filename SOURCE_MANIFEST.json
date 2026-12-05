@@ -9900,16 +9900,16 @@
     "sha256": "0b911bfdc0d4b9a1482c347c0c3395e820ca595f0b6a26ed824b3ffeb34bc0ed"
   },
   "tools/aot/difftest.py": {
-    "bytes": 24995,
-    "sha256": "fb371093f49c30fd2d6573a64ea3045c967fd6d1c9b0c01561d1dfffd6f46d83"
+    "bytes": 24992,
+    "sha256": "83d10d050df3a67ecaa2fc8f50525cb2b71b6bbbf12baeac4ab3f19bf34d1c61"
   },
   "tools/aot/generate_aot.py": {
-    "bytes": 31058,
-    "sha256": "59693813e44bea75840edc91605f4d939f0a9d737e75b4e9ffb518bbc5a0b3ef"
+    "bytes": 31216,
+    "sha256": "0296a485fb62fdb366ed1c37fe26c9266e3bbd46457b285fbc65458246c3b6f3"
   },
   "tools/aot/generate_blocks.py": {
-    "bytes": 9022,
-    "sha256": "f8cf2b9a03e9dc3812b14665eaa4d3d33b26cabf68ada5d830cbf50e5cf82da2"
+    "bytes": 9019,
+    "sha256": "5dca55f0895204d16740ef12d7beb24ff0c9c1dd05ca502843fc537781e3d28f"
   },
   "tools/aot/macho_aot.py": {
     "bytes": 12303,

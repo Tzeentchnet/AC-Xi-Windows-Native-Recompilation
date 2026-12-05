@@ -157,7 +157,7 @@ def test_header():
         raise SystemExit('Generated header changed; review the difftest instrumentation')
     header = header.replace(bound, '(uint64_t)a+n>ACXI_TEST_MEM_END')
     header = header.replace(store, 'acxi_test_log_store(a,n);' + store)
-    marker = 'static inline uint64_t aot_load('
+    marker = 'AOT_INLINE uint64_t aot_load('
     return header.replace(marker, 'void acxi_test_log_store(uint32_t,unsigned);\n' + marker, 1)
 
 

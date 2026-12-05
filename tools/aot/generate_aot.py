@@ -31,26 +31,29 @@ extern _Thread_local bool acxi_aot_exclusive_valid;
 uint32_t aot_ldrex(AcxiContext*,uint8_t*,uint32_t,uint32_t,int*);
 uint32_t aot_strex(AcxiContext*,uint8_t*,uint32_t,uint32_t,uint32_t,int*);
 #define AOT_CONTINUE (-100)
-static inline int aot_cond(uint32_t f,int c){int n=f>>31,z=(f>>30)&1,cy=(f>>29)&1,v=(f>>28)&1;switch(c){case 0:return z;case 1:return !z;case 2:return cy;case 3:return !cy;case 4:return n;case 5:return !n;case 6:return v;case 7:return !v;case 8:return cy&&!z;case 9:return !cy||z;case 10:return n==v;case 11:return n!=v;case 12:return !z&&n==v;case 13:return z||n!=v;default:return 1;}}
-static inline void aot_nz(AcxiContext*c,uint32_t v){c->cpsr=(c->cpsr&0x3fffffffu)|(v&0x80000000u)|(v?0:0x40000000u);}
-static inline void aot_logic(AcxiContext*c,uint32_t v,uint32_t cy){c->cpsr=(c->cpsr&0x1fffffffu)|(v&0x80000000u)|(v?0:0x40000000u)|((cy&1u)<<29);}
-static inline uint32_t aot_add(AcxiContext*c,uint32_t a,uint32_t b,uint32_t cy,int flags){uint64_t w=(uint64_t)a+b+cy;uint32_t v=(uint32_t)w;if(flags)c->cpsr=(c->cpsr&0x0fffffffu)|(v&0x80000000u)|(v?0:0x40000000u)|((uint32_t)(w>>32)<<29)|((~(a^b)&(a^v)&0x80000000u)>>3);return v;}
+/* Forced: in the large page functions clang otherwise leaves some helpers
+   (aot_add) as real calls, with the context spilled around each one. */
+#define AOT_INLINE static inline __attribute__((always_inline))
+AOT_INLINE int aot_cond(uint32_t f,int c){int n=f>>31,z=(f>>30)&1,cy=(f>>29)&1,v=(f>>28)&1;switch(c){case 0:return z;case 1:return !z;case 2:return cy;case 3:return !cy;case 4:return n;case 5:return !n;case 6:return v;case 7:return !v;case 8:return cy&&!z;case 9:return !cy||z;case 10:return n==v;case 11:return n!=v;case 12:return !z&&n==v;case 13:return z||n!=v;default:return 1;}}
+AOT_INLINE void aot_nz(AcxiContext*c,uint32_t v){c->cpsr=(c->cpsr&0x3fffffffu)|(v&0x80000000u)|(v?0:0x40000000u);}
+AOT_INLINE void aot_logic(AcxiContext*c,uint32_t v,uint32_t cy){c->cpsr=(c->cpsr&0x1fffffffu)|(v&0x80000000u)|(v?0:0x40000000u)|((cy&1u)<<29);}
+AOT_INLINE uint32_t aot_add(AcxiContext*c,uint32_t a,uint32_t b,uint32_t cy,int flags){uint64_t w=(uint64_t)a+b+cy;uint32_t v=(uint32_t)w;if(flags)c->cpsr=(c->cpsr&0x0fffffffu)|(v&0x80000000u)|(v?0:0x40000000u)|((uint32_t)(w>>32)<<29)|((~(a^b)&(a^v)&0x80000000u)>>3);return v;}
 typedef struct {uint32_t v,c;} AotShift;
-static inline AotShift aot_shift(uint32_t v,unsigned type,unsigned n,int reg,unsigned cy){AotShift s={v,cy};if(reg&&n==0)return s;switch(type){case 0:if(!n)return s;s.c=n<32?(v>>(32-n))&1:n==32?v&1:0;s.v=n<32?v<<n:0;break;case 1:if(!reg&&!n)n=32;s.c=n<32?(v>>(n-1))&1:n==32?v>>31:0;s.v=n<32?v>>n:0;break;case 2:if(!reg&&!n)n=32;s.c=n<32?(v>>(n-1))&1:v>>31;s.v=n<32?(uint32_t)((int32_t)v>>n):(v&0x80000000u?0xffffffffu:0);break;default:if(!reg&&!n){s.c=v&1;s.v=(cy<<31)|(v>>1);}else{n&=31;s.v=n?(v>>n)|(v<<(32-n)):v;s.c=s.v>>31;}break;}return s;}
-static inline uint32_t aot_ror(uint32_t v,unsigned n){n&=31;return n?(v>>n)|(v<<(32-n)):v;}
-static inline uint64_t aot_load(uint8_t*m,uint32_t a,unsigned n,uint32_t null_size,int*err){uint64_t v=0;if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return 0;}memcpy(&v,m+(uint64_t)a,n);return v;}
-static inline void aot_store(uint8_t*m,uint32_t a,uint64_t v,unsigned n,uint32_t null_size,int*err){if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return;}if(acxi_aot_exclusive_valid)aot_exclusive_invalidate(a,n);memcpy(m+(uint64_t)a,&v,n);}
-static inline void aot_branch(AcxiContext*c,uint32_t target,int exchange){if(exchange)c->cpsr=(c->cpsr&~32u)|((target&1u)<<5);c->regs[15]=target&((c->cpsr&32)?~1u:~3u);}
-static inline float aot_f(AcxiContext*c,unsigned n){float v;memcpy(&v,&c->extregs[n],4);return v;}
-static inline double aot_d(AcxiContext*c,unsigned n){double v;memcpy(&v,&c->extregs[n*2],8);return v;}
-static inline void aot_sf(AcxiContext*c,unsigned n,float v){memcpy(&c->extregs[n],&v,4);}
-static inline void aot_sd(AcxiContext*c,unsigned n,double v){memcpy(&c->extregs[n*2],&v,8);}
-static inline uint64_t aot_dr(AcxiContext*c,unsigned n){uint64_t v;memcpy(&v,&c->extregs[n*2],8);return v;}
-static inline void aot_sdr(AcxiContext*c,unsigned n,uint64_t v){memcpy(&c->extregs[n*2],&v,8);}
+AOT_INLINE AotShift aot_shift(uint32_t v,unsigned type,unsigned n,int reg,unsigned cy){AotShift s={v,cy};if(reg&&n==0)return s;switch(type){case 0:if(!n)return s;s.c=n<32?(v>>(32-n))&1:n==32?v&1:0;s.v=n<32?v<<n:0;break;case 1:if(!reg&&!n)n=32;s.c=n<32?(v>>(n-1))&1:n==32?v>>31:0;s.v=n<32?v>>n:0;break;case 2:if(!reg&&!n)n=32;s.c=n<32?(v>>(n-1))&1:v>>31;s.v=n<32?(uint32_t)((int32_t)v>>n):(v&0x80000000u?0xffffffffu:0);break;default:if(!reg&&!n){s.c=v&1;s.v=(cy<<31)|(v>>1);}else{n&=31;s.v=n?(v>>n)|(v<<(32-n)):v;s.c=s.v>>31;}break;}return s;}
+AOT_INLINE uint32_t aot_ror(uint32_t v,unsigned n){n&=31;return n?(v>>n)|(v<<(32-n)):v;}
+AOT_INLINE uint64_t aot_load(uint8_t*m,uint32_t a,unsigned n,uint32_t null_size,int*err){uint64_t v=0;if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return 0;}memcpy(&v,m+(uint64_t)a,n);return v;}
+AOT_INLINE void aot_store(uint8_t*m,uint32_t a,uint64_t v,unsigned n,uint32_t null_size,int*err){if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return;}if(acxi_aot_exclusive_valid)aot_exclusive_invalidate(a,n);memcpy(m+(uint64_t)a,&v,n);}
+AOT_INLINE void aot_branch(AcxiContext*c,uint32_t target,int exchange){if(exchange)c->cpsr=(c->cpsr&~32u)|((target&1u)<<5);c->regs[15]=target&((c->cpsr&32)?~1u:~3u);}
+AOT_INLINE float aot_f(AcxiContext*c,unsigned n){float v;memcpy(&v,&c->extregs[n],4);return v;}
+AOT_INLINE double aot_d(AcxiContext*c,unsigned n){double v;memcpy(&v,&c->extregs[n*2],8);return v;}
+AOT_INLINE void aot_sf(AcxiContext*c,unsigned n,float v){memcpy(&c->extregs[n],&v,4);}
+AOT_INLINE void aot_sd(AcxiContext*c,unsigned n,double v){memcpy(&c->extregs[n*2],&v,8);}
+AOT_INLINE uint64_t aot_dr(AcxiContext*c,unsigned n){uint64_t v;memcpy(&v,&c->extregs[n*2],8);return v;}
+AOT_INLINE void aot_sdr(AcxiContext*c,unsigned n,uint64_t v){memcpy(&c->extregs[n*2],&v,8);}
 #include "acxi_softfloat.h"
-static inline uint32_t aot_fp32(AcxiContext*c,int op,uint32_t x,uint32_t y){return acxi_vfp32(&c->fpscr,op,x,y);}
-static inline uint64_t aot_fp64(AcxiContext*c,int op,uint64_t x,uint64_t y){return acxi_vfp64(&c->fpscr,op,x,y);}
-static inline unsigned aot_clz(uint32_t x){if(!x)return 32;unsigned n=0;while(!(x&0x80000000u)){x<<=1;++n;}return n;}
+AOT_INLINE uint32_t aot_fp32(AcxiContext*c,int op,uint32_t x,uint32_t y){return acxi_vfp32(&c->fpscr,op,x,y);}
+AOT_INLINE uint64_t aot_fp64(AcxiContext*c,int op,uint64_t x,uint64_t y){return acxi_vfp64(&c->fpscr,op,x,y);}
+AOT_INLINE unsigned aot_clz(uint32_t x){if(!x)return 32;unsigned n=0;while(!(x&0x80000000u)){x<<=1;++n;}return n;}
 #define LD8(a) ((uint32_t)aot_load(m,(uint32_t)(a),1,null_size,&err))
 #define LD16(a) ((uint32_t)aot_load(m,(uint32_t)(a),2,null_size,&err))
 #define LD32(a) ((uint32_t)aot_load(m,(uint32_t)(a),4,null_size,&err))

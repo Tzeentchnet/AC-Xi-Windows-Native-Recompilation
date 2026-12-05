@@ -33,7 +33,7 @@ def relative(path,start):
     try:return os.path.relpath(path,start)
     except ValueError:return str(Path(path).resolve())  # different drives
 header=(source/'acxi_aot.h').read_text()
-exithelper='\nstatic inline int32_t aot_page_exit(uint64_t*budget,uint64_t remaining,int32_t result){*budget=remaining;return result;}\n'
+exithelper='\nAOT_INLINE int32_t aot_page_exit(uint64_t*budget,uint64_t remaining,int32_t result){*budget=remaining;return result;}\n'
 exithelper+=f'#define ACXI_AOT_EXACT_STEP {int(args.exact_step)}\n'
 guard_end=header.rfind('#endif')
 if guard_end<0:raise ValueError('Expected guarded generated header')
