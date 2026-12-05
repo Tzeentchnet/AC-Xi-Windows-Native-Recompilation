@@ -26,6 +26,8 @@ int32_t acxi_aot_trampoline(AcxiContext*,uint8_t*,uint32_t);
 bool acxi_aot_is_stub(uint32_t);
 void acxi_aot_clear_exclusive(void);
 void aot_exclusive_invalidate(uint32_t,unsigned);
+/* Tested inline so ordinary stores call out only while a monitor is armed. */
+extern _Thread_local bool acxi_aot_exclusive_valid;
 uint32_t aot_ldrex(AcxiContext*,uint8_t*,uint32_t,uint32_t,int*);
 uint32_t aot_strex(AcxiContext*,uint8_t*,uint32_t,uint32_t,uint32_t,int*);
 #define AOT_CONTINUE (-100)
@@ -37,7 +39,7 @@ typedef struct {uint32_t v,c;} AotShift;
 static inline AotShift aot_shift(uint32_t v,unsigned type,unsigned n,int reg,unsigned cy){AotShift s={v,cy};if(reg&&n==0)return s;switch(type){case 0:if(!n)return s;s.c=n<32?(v>>(32-n))&1:n==32?v&1:0;s.v=n<32?v<<n:0;break;case 1:if(!reg&&!n)n=32;s.c=n<32?(v>>(n-1))&1:n==32?v>>31:0;s.v=n<32?v>>n:0;break;case 2:if(!reg&&!n)n=32;s.c=n<32?(v>>(n-1))&1:v>>31;s.v=n<32?(uint32_t)((int32_t)v>>n):(v&0x80000000u?0xffffffffu:0);break;default:if(!reg&&!n){s.c=v&1;s.v=(cy<<31)|(v>>1);}else{n&=31;s.v=n?(v>>n)|(v<<(32-n)):v;s.c=s.v>>31;}break;}return s;}
 static inline uint32_t aot_ror(uint32_t v,unsigned n){n&=31;return n?(v>>n)|(v<<(32-n)):v;}
 static inline uint64_t aot_load(uint8_t*m,uint32_t a,unsigned n,uint32_t null_size,int*err){uint64_t v=0;if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return 0;}memcpy(&v,m+(uint64_t)a,n);return v;}
-static inline void aot_store(uint8_t*m,uint32_t a,uint64_t v,unsigned n,uint32_t null_size,int*err){if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return;}aot_exclusive_invalidate(a,n);memcpy(m+(uint64_t)a,&v,n);}
+static inline void aot_store(uint8_t*m,uint32_t a,uint64_t v,unsigned n,uint32_t null_size,int*err){if(a<null_size||(uint64_t)a+n>0x100000000ull){*err=1;return;}if(acxi_aot_exclusive_valid)aot_exclusive_invalidate(a,n);memcpy(m+(uint64_t)a,&v,n);}
 static inline void aot_branch(AcxiContext*c,uint32_t target,int exchange){if(exchange)c->cpsr=(c->cpsr&~32u)|((target&1u)<<5);c->regs[15]=target&((c->cpsr&32)?~1u:~3u);}
 static inline float aot_f(AcxiContext*c,unsigned n){float v;memcpy(&v,&c->extregs[n],4);return v;}
 static inline double aot_d(AcxiContext*c,unsigned n){double v;memcpy(&v,&c->extregs[n*2],8);return v;}
@@ -346,17 +348,17 @@ def generate(ipa, runtime, output, full=False):
         name=f'page_{page:05x}';file=name+'.c';sources.append(file)
         declarations.append(f'int32_t {name}(AcxiContext*,uint8_t*,uint32_t);')
         dispatch.append(f'case 0x{page:x}u: result={name}(c,m,null_size);break;')
-        code='#include "acxi_aot.h"\n'+f'int32_t {name}(AcxiContext*c,uint8_t*m,uint32_t null_size){{\nuint32_t a,b,v,shc,addr,base;uint64_t wide;AotShift sh;int err=0;\nswitch(c->regs[15]|((c->cpsr>>5)&1u)){{\n'+'\n'.join(entries)+'\ndefault:return -5;\n}\n}\n'
+        code='#include "acxi_aot.h"\n'+f'int32_t {name}(AcxiContext*restrict c,uint8_t*restrict m,uint32_t null_size){{\nuint32_t a,b,v,shc,addr,base;uint64_t wide;AotShift sh;int err=0;\nswitch(c->regs[15]|((c->cpsr>>5)&1u)){{\n'+'\n'.join(entries)+'\ndefault:return -5;\n}\n}\n'
         (OUT/file).write_text(code)
     stub_ranges=[(s['addr']+im.slide,s['addr']+im.slide+s['size']) for im in images for s in im.stub_sections]
     stub_predicate='||'.join(f'(pc>=0x{lo:x}u&&pc<0x{hi:x}u)' for lo,hi in stub_ranges) or 'false'
     code='#include "acxi_aot.h"\n'+f'bool acxi_aot_is_stub(uint32_t pc){{return {stub_predicate};}}\n'+'\n'.join(declarations)+r'''
 static _Thread_local uint32_t exclusive_address,exclusive_value;
-static _Thread_local bool exclusive_valid;
-void acxi_aot_clear_exclusive(void){exclusive_valid=false;}
-void aot_exclusive_invalidate(uint32_t a,unsigned n){if(exclusive_valid&&(uint64_t)a<((uint64_t)exclusive_address+4)&&(uint64_t)exclusive_address<((uint64_t)a+n))exclusive_valid=false;}
-uint32_t aot_ldrex(AcxiContext*c,uint8_t*m,uint32_t a,uint32_t null_size,int*err){(void)c;uint32_t v=(uint32_t)aot_load(m,a,4,null_size,err);exclusive_valid=!*err;exclusive_address=a;exclusive_value=v;return v;}
-uint32_t aot_strex(AcxiContext*c,uint8_t*m,uint32_t a,uint32_t v,uint32_t null_size,int*err){(void)c;bool ok=exclusive_valid&&a==exclusive_address;exclusive_valid=false;if(!ok)return 1;uint32_t current=(uint32_t)aot_load(m,a,4,null_size,err);if(*err||current!=exclusive_value)return 1;aot_store(m,a,v,4,null_size,err);return *err?1:0;}
+_Thread_local bool acxi_aot_exclusive_valid;
+void acxi_aot_clear_exclusive(void){acxi_aot_exclusive_valid=false;}
+void aot_exclusive_invalidate(uint32_t a,unsigned n){if(acxi_aot_exclusive_valid&&(uint64_t)a<((uint64_t)exclusive_address+4)&&(uint64_t)exclusive_address<((uint64_t)a+n))acxi_aot_exclusive_valid=false;}
+uint32_t aot_ldrex(AcxiContext*c,uint8_t*m,uint32_t a,uint32_t null_size,int*err){(void)c;uint32_t v=(uint32_t)aot_load(m,a,4,null_size,err);acxi_aot_exclusive_valid=!*err;exclusive_address=a;exclusive_value=v;return v;}
+uint32_t aot_strex(AcxiContext*c,uint8_t*m,uint32_t a,uint32_t v,uint32_t null_size,int*err){(void)c;bool ok=acxi_aot_exclusive_valid&&a==exclusive_address;acxi_aot_exclusive_valid=false;if(!ok)return 1;uint32_t current=(uint32_t)aot_load(m,a,4,null_size,err);if(*err||current!=exclusive_value)return 1;aot_store(m,a,v,4,null_size,err);return *err?1:0;}
 int32_t acxi_aot_run(AcxiContext*c,uint8_t*m,uint32_t null_size,uint64_t*ticks,bool single_step){
     uint64_t remaining=single_step?1:(ticks?*ticks:1);int32_t result=-1;
     while(remaining){

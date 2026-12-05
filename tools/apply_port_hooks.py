@@ -123,9 +123,11 @@ for name,(decl,pc,code) in hooks.items():
     path=generated/name
     saved=backup/name
     current=path.read_text()
-    if not saved.exists():
-        if 'ACXI_NATIVE_PORT_HOOK' in current:raise RuntimeError('Missing original page backup')
-        saved.write_text(current)
+    # An unhooked page is fresh generator output and is the authoritative
+    # original; refresh a stale backup so generator changes can be applied.
+    if 'ACXI_NATIVE_PORT_HOOK' not in current:
+        if not saved.exists() or saved.read_text()!=current:saved.write_text(current)
+    elif not saved.exists():raise RuntimeError('Missing original page backup')
     original=saved.read_text()
     pattern=rf'(L_{pc:x}: /\*[^\n]*\*/\nif\(!remaining\)return aot_page_exit\(budget,remaining,-1\);\n--remaining;\n)'
     modified,n=re.subn(pattern,lambda m:m[1]+'/* ACXI_NATIVE_PORT_HOOK */\n'+code+'\n',original)

@@ -56,7 +56,7 @@ for name in sources:
         key=int(start[1],16)
         nxt=int(re.search(r'c->regs\[15\]=0x([0-9a-f]+)u;',body)[1],16)|(key&1)
         cases[key]=(start[2],body,nxt)
-    lines=['#include "acxi_aot.h"',f'int32_t {namefn}(AcxiContext*c,uint8_t*m,uint32_t null_size,uint64_t*budget){{',
+    lines=['#include "acxi_aot.h"',f'int32_t {namefn}(AcxiContext*restrict c,uint8_t*restrict m,uint32_t null_size,uint64_t*budget){{',
            'uint32_t a,b,v,shc,addr,base;uint64_t wide;AotShift sh;int err=0;uint64_t remaining=*budget;',
            'dispatch:',f'if(!remaining)return aot_page_exit(budget,remaining,-1);',
            f'if((c->regs[15]>>12)!=0x{page:x}u)return aot_page_exit(budget,remaining,AOT_CONTINUE);',
