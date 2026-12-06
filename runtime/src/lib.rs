@@ -31,6 +31,7 @@
 mod log;
 mod abi;
 mod audio;
+mod bindings;
 mod bundle;
 mod cpu;
 mod debug;

@@ -1,5 +1,6 @@
 // ACXi port additions, 2026-10-29. SPDX-License-Identifier: MPL-2.0
 //! Windows port settings and native menu navigation. Guest physics stay intact.
+use crate::bindings::Bindings;
 use crate::font::{Font, TextAlignment};
 use sdl2::keyboard::Keycode;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -28,7 +29,8 @@ impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:
 impl Config {
     fn from_settings(text:&str)->Self {
         let mut config=Self::default();
-        for line in text.lines() { if let Some((k,v))=line.split_once('=') { match k.trim() {
+        // Sections such as [bindings] follow the plain settings.
+        for line in text.lines().take_while(|line|!line.trim_start().starts_with('[')) { if let Some((k,v))=line.split_once('=') { match k.trim() {
             "resolution"=>if let Ok(n)=v.trim().parse::<usize>() { if n<SIZES.len(){config.resolution=n;} },
             "render_scale"=>if let Ok(n)=v.trim().parse::<u32>() { if (1..=4).contains(&n){config.render_scale=n;} },
             "anisotropy"=>if let Ok(n)=v.trim().parse::<u32>() { if ANISOTROPY_LEVELS.contains(&n){config.anisotropy=n;} },
@@ -47,15 +49,30 @@ impl Config {
         format!("resolution={}\nrender_scale={}\nanisotropy={}\nhd_assets={}\nfullscreen={}\ntouch_buttons={}\ninvert_pitch={}\ndeadzone={}\nperformance_overlay={}\nmodern_controls={}\nmouse_flight={}\nmouse_sensitivity={}\ncontroller_vibration={}\ngame_volume={}\nauto_save={}\n",self.resolution,self.render_scale,self.anisotropy,self.hd_assets,self.fullscreen,self.touch_buttons,self.invert_pitch,self.deadzone,self.performance_overlay,self.modern_controls,self.mouse_flight,self.mouse_sensitivity,self.controller_vibration,self.game_volume,self.auto_save)
     }
 }
-struct State { config:Config, menu:bool, row:usize, raster:Option<Arc<Vec<u8>>>, table:Vec<[i32;5]>, table_id:u64, selected:usize, navigation:bool, hangar:bool, modal:bool, close_with_back:bool, table_seen:Option<Instant>, flight_seen:Option<Instant>, message:String }
+struct State { config:Config, bindings:Arc<Bindings>, menu:bool, row:usize, raster:Option<Arc<Vec<u8>>>, table:Vec<[i32;5]>, table_id:u64, selected:usize, navigation:bool, hangar:bool, modal:bool, close_with_back:bool, table_seen:Option<Instant>, flight_seen:Option<Instant>, message:String }
 fn state()-> &'static Mutex<State> {
     static STATE:OnceLock<Mutex<State>>=OnceLock::new();
     STATE.get_or_init(|| {
-        let config=std::fs::read_to_string(SETTINGS_FILE).map(|text|Config::from_settings(&text)).unwrap_or_default();
-        Mutex::new(State {config,menu:false,row:0,raster:None,table:Vec::new(),table_id:0,selected:0,navigation:false,hangar:false,modal:false,close_with_back:false,table_seen:None,flight_seen:None,message:String::new()})
+        let text=std::fs::read_to_string(SETTINGS_FILE).unwrap_or_default();
+        let config=Config::from_settings(&text);
+        let (bindings,_)=load_bindings(&text);
+        Mutex::new(State {config,bindings:Arc::new(bindings),menu:false,row:0,raster:None,table:Vec::new(),table_id:0,selected:0,navigation:false,hangar:false,modal:false,close_with_back:false,table_seen:None,flight_seen:None,message:String::new()})
     })
 }
 pub fn config()->Config { state().lock().unwrap().config }
+pub fn bindings()->Arc<Bindings> { state().lock().unwrap().bindings.clone() }
+fn load_bindings(text:&str)->(Bindings,usize) {
+    let (bindings,problems)=Bindings::from_settings(text);
+    for problem in &problems {log!("{SETTINGS_FILE} [bindings] {problem}; that action keeps its default inputs.");}
+    (bindings,problems.len())
+}
+/// F4 rereads [bindings], so edits to the file apply without a restart.
+fn reload_bindings(s:&mut State) {
+    let text=std::fs::read_to_string(SETTINGS_FILE).unwrap_or_default();
+    let (bindings,problems)=load_bindings(&text);
+    if problems>0 {s.message=format!("{problems} [bindings] line(s) in {SETTINGS_FILE} were ignored; see touchHLE_log.txt.");}
+    if *s.bindings!=bindings {s.bindings=Arc::new(bindings);}
+}
 /// Called at startup after applying file/command-line options. F4 edits only
 /// the saved preference; render targets and filtering keep these active values.
 pub fn set_active_graphics(render_scale:u32,anisotropy:u32) {
@@ -80,8 +97,19 @@ pub extern "C" fn acxi_native_look_axes()->u64 {LOOK_AXES.load(Ordering::Relaxed
 pub fn set_flight_buttons(mask:u32) {FLIGHT_BUTTONS.store(mask,Ordering::Relaxed);}
 #[no_mangle]
 pub extern "C" fn acxi_native_flight_buttons()->u32 {FLIGHT_BUTTONS.load(Ordering::Relaxed)}
+/// The file's sections ([bindings] and anything after it), kept as written.
+/// A file without any gets the commented [bindings] template.
+fn settings_sections(existing:&str)->String {
+    let mut offset=0;
+    for line in existing.split_inclusive('\n') {
+        if line.trim_start().starts_with('[') {return existing[offset..].to_owned();}
+        offset+=line.len();
+    }
+    crate::bindings::TEMPLATE.to_owned()
+}
 fn write_settings(path:&std::path::Path,config:Config)->std::io::Result<()> {
     use std::io::Write;
+    let text=format!("{}\n{}",config.settings_text(),settings_sections(&std::fs::read_to_string(path).unwrap_or_default()));
     // Replace in the same directory only after the complete file is flushed.
     // A failed write/rename leaves the previous settings file intact.
     let mut name=path.as_os_str().to_os_string();
@@ -89,7 +117,7 @@ fn write_settings(path:&std::path::Path,config:Config)->std::io::Result<()> {
     let temporary=std::path::PathBuf::from(name);
     let result=(|| {
         let mut file=std::fs::File::create(&temporary)?;
-        file.write_all(config.settings_text().as_bytes())?;
+        file.write_all(text.as_bytes())?;
         file.sync_all()?;
         drop(file);
         std::fs::rename(&temporary,path)
@@ -135,7 +163,7 @@ fn change(s:&mut State,delta:i32) {
 pub fn settings_key(key:Keycode,down:bool,repeat:bool)->bool {
     let mut s=state().lock().unwrap();
     if key==Keycode::F5 {if down&&!repeat {s.config.performance_overlay=!s.config.performance_overlay;if s.config.auto_save {save_settings(&mut s);}else{s.message="Unsaved changes. Choose Save settings.".into();}s.raster=None;}return true;}
-    if key==Keycode::F4 { if down&&!repeat {s.menu=!s.menu;if s.menu{s.row=0;}s.raster=None;} return true; }
+    if key==Keycode::F4 { if down&&!repeat {s.menu=!s.menu;if s.menu{s.row=0;reload_bindings(&mut s);}s.raster=None;} return true; }
     if !s.menu{return false;}
     if down { match key {
         Keycode::Escape=>s.menu=false,
@@ -272,6 +300,7 @@ pub fn overlay()->Option<Arc<Vec<u8>>> {
         text(&mut p,&regular,13.0,86.0,564.0,"T: target  M: radar  V: view  Esc/Start: pause  View+Start: settings",[155,181,199]);
         text(&mut p,&regular,12.0,86.0,582.0,"Mouse: click flight view to capture; Esc/F4 releases. Left: gun; Right: missile; Middle: target.",[155,181,199]);
         if !s.message.is_empty(){text(&mut p,&regular,13.0,86.0,600.0,&s.message,[130,235,202]);}
+        else if s.bindings.is_custom(){text(&mut p,&regular,13.0,86.0,600.0,"Custom [bindings] from acxi-settings.ini are active; the keys above may differ.",[245,215,125]);}
     } else if let Some(r)=s.table.get(s.selected).filter(|r|r[3]*r[4]<480*120) {
         let (x,y,w,h)=(r[1].max(0) as usize*2,r[2].max(0) as usize*2,r[3] as usize*2,r[4] as usize*2);
         for (a,b,c,d) in [(x,y,w,3),(x,y+h.saturating_sub(3),w,3),(x,y,3,h),(x+w.saturating_sub(3),y,3,h)] {rect(&mut p,a,b,c,d,[245,225,93,255]);}
@@ -313,6 +342,27 @@ mod tests {
             write_settings(&path,c).unwrap();
             assert_eq!(Config::from_settings(&std::fs::read_to_string(&path).unwrap()),c);
         }
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn saving_keeps_hand_written_bindings_and_adds_the_template_once() {
+        let path=test_settings_path("bindings");
+        write_settings(&path,Config::default()).unwrap();
+        let first=std::fs::read_to_string(&path).unwrap();
+        assert!(first.ends_with(crate::bindings::TEMPLATE));
+        write_settings(&path,Config{touch_buttons:true,..Config::default()}).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap().matches("[bindings]").count(),1);
+        // A hand-edited section, with a value that looks like a setting.
+        let custom="[bindings]\r\n; mine\r\ngun = key:K\r\nfullscreen = key:F\r\n[later]\r\nx=1\r\n";
+        std::fs::write(&path,format!("fullscreen=true\n{custom}")).unwrap();
+        let c=Config{resolution:3,..Config::default()};
+        write_settings(&path,c).unwrap();
+        let text=std::fs::read_to_string(&path).unwrap();
+        assert!(text.ends_with(custom));
+        assert_eq!(Config::from_settings(&text),c);
+        let (b,problems)=Bindings::from_settings(&text);
+        assert_eq!(problems.len(),1);
+        assert_eq!(b.actions(crate::bindings::Source::Key(Keycode::K),true),crate::bindings::GUN);
         std::fs::remove_file(path).unwrap();
     }
     #[test]

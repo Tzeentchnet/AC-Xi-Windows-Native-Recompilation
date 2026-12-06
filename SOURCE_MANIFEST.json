@@ -16,8 +16,8 @@
     "sha256": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
   },
   "README.md": {
-    "bytes": 4772,
-    "sha256": "711ddf15f0b488862fbed5976487aebb946c12666ebb5bfb15bf50407d89b3ea"
+    "bytes": 5536,
+    "sha256": "d32311e0d605f3cbcf47d873a2260b4bc37d84cb4ec6f62765b16920192c2202"
   },
   "THIRD_PARTY.md": {
     "bytes": 3235,
@@ -163,6 +163,10 @@
     "bytes": 3159,
     "sha256": "edacdeaba4c08854bff36cd12874fb0e02edc674656e683b36f610d6e1c6c2c6"
   },
+  "runtime/src/bindings.rs": {
+    "bytes": 13452,
+    "sha256": "d4ab3596d146ba95ff56f92ca314364bde421de237fbd2f5a75f6f26485cf05a"
+  },
   "runtime/src/bundle.rs": {
     "bytes": 10858,
     "sha256": "82b2713eb3588c93a37bbd52afbdd300c913dc84a1619b698c37ff79a57ac646"
@@ -200,8 +204,8 @@
     "sha256": "19b7c26eaf029c9c47b003a045af7b8a2c19959c46a46b2a7f4d2024b38f59cd"
   },
   "runtime/src/desktop.rs": {
-    "bytes": 29489,
-    "sha256": "1fb12d043ced48379afb3fb523d730135036c3668128d812a4d31927040af1ab"
+    "bytes": 32466,
+    "sha256": "8e6e4c6deea0fe27954246ecdba648beb4419900fce8df44dee89756241766e2"
   },
   "runtime/src/dyld.rs": {
     "bytes": 34731,
@@ -1000,8 +1004,8 @@
     "sha256": "159133ee553eca22ac4aee90d0fdfdf54f4bd83a53e36d0752e59b5714d6ba57"
   },
   "runtime/src/lib.rs": {
-    "bytes": 11986,
-    "sha256": "99c0c5790892d424d30b513f05a9c8f670a3f40b73474026448d5abafb404f89"
+    "bytes": 12000,
+    "sha256": "b5b9b00f25fe10888651e1bbff3cfca8231ad2bef06672f73ee698e589f77252"
   },
   "runtime/src/libc.rs": {
     "bytes": 3803,
@@ -1400,8 +1404,8 @@
     "sha256": "53c713eda70cd16d69f00b29d603b6af4c834186e60a8bfc56368aeab06d1d6c"
   },
   "runtime/src/window/desktop_input.rs": {
-    "bytes": 26397,
-    "sha256": "d42abc3b20cfbb3acb72b775b6169f78fd05b99cc59f9746ddf4c8d6a3def1f2"
+    "bytes": 28513,
+    "sha256": "24f3394dcd0a00f10c59205011c48feb6846e8047ffd877a547a03a274327f73"
   },
   "runtime/src/window/rumble.rs": {
     "bytes": 13126,

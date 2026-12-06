@@ -77,6 +77,18 @@ in the original in-game Controller menu. F4 inversion applies to keyboard/mouse.
 Pause the original game before spending time in F4: the settings overlay itself
 does not pause the simulation. Settings save through F4; Auto-save defaults Off.
 
+Flight controls can be remapped in the `[bindings]` section of
+`acxi-settings.ini`, which the first F4 save adds with instructions. Each line
+lists every input for one action, for example
+`gun = key:J, pad:a, mouse:left` or `brake = key:Left Alt, pad:lt`. A listed
+action loses its default inputs, and a listed input does only what it is listed
+for; everything else keeps the table above. Keys use SDL key names. The actions
+are `gun missile target radar throttle brake yaw_left yaw_right view level
+pause`, plus `stick_up/down/left/right` (WASD) and `look_up/down/left/right`
+(numpad). Menus, F4, F5 and View + Start are not remappable. Opening F4 reloads
+the section; lines it cannot use are listed in `touchHLE_log.txt` and leave
+their action at the defaults.
+
 ## Status
 
 This is a development project. Bounded live checks reached Mission 1 and Extra

@@ -1,6 +1,7 @@
 // ACXi port additions, 2026-10-29. SPDX-License-Identifier: MPL-2.0
 use super::{Window,Event,FingerId,Coords};
 use crate::desktop;
+use crate::bindings::{Bindings,Source,Trigger,GAME_BUTTONS,STICK_UP,STICK_DOWN,STICK_LEFT,STICK_RIGHT,LOOK_UP,LOOK_DOWN,LOOK_LEFT,LOOK_RIGHT};
 use sdl2::{event::Event as S,keyboard::Keycode as K,controller::{Axis,Button},mouse::MouseButton};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration,Instant};
@@ -20,9 +21,10 @@ pub(super) fn controller_axis(axis:i16,deadzone:f32)->f32 {
     let axis=(axis as f32/32767.0).clamp(-1.0,1.0);
     ((axis.abs().max(deadzone)-deadzone)/(1.0-deadzone)).copysign(axis)
 }
-fn look_keys(keys:&HashMap<K,(bool,Instant)>)->Coords {
-    let active=|key|f32::from(u8::from(held(keys.get(&key))));
-    (active(K::Kp6)-active(K::Kp4),active(K::Kp2)-active(K::Kp8))
+/// The stick directions held down as buttons ([bindings] stick_*/look_*).
+fn direction(actions:u32,up:u32,down:u32,left:u32,right:u32)->Coords {
+    let active=|bit:u32|f32::from(u8::from(actions&bit!=0));
+    (active(right)-active(left),active(down)-active(up))
 }
 
 /// SDL2's normal Windows path drops most virtual-key-only messages (notably
@@ -73,37 +75,19 @@ pub(super) struct Input {
     was_flight:bool,
     modern:bool,
     menu_axis:(i32,i32),
+    /// Actions of the controller triggers pulled past the threshold.
+    trigger_actions:u32,
 }
 impl Default for Input {
-    fn default()->Self {Self {focused:true,rumble:Default::default(),keys:HashMap::new(),pressed_keys:HashSet::new(),touches:HashMap::new(),menu_tap:None,menu_drag:None,buttons:HashMap::new(),mouse_buttons:HashMap::new(),mouse_captured:false,mouse_delta:(0.0,0.0),mouse_axes:(0.0,0.0),last_update:Instant::now(),was_flight:false,modern:true,menu_axis:(0,0)}}
+    fn default()->Self {Self {focused:true,rumble:Default::default(),keys:HashMap::new(),pressed_keys:HashSet::new(),touches:HashMap::new(),menu_tap:None,menu_drag:None,buttons:HashMap::new(),mouse_buttons:HashMap::new(),mouse_captured:false,mouse_delta:(0.0,0.0),mouse_axes:(0.0,0.0),last_update:Instant::now(),was_flight:false,modern:true,menu_axis:(0,0),trigger_actions:0}}
 }
 fn held(value:Option<&(bool,Instant)>)->bool {value.is_some_and(|&(down,until)|down||Instant::now()<until)}
 fn set_held<T:std::hash::Hash+Eq>(map:&mut HashMap<T,(bool,Instant)>,key:T,down:bool) {
     if down {map.insert(key,(true,Instant::now()+Duration::from_millis(100)));}
     else if let Some(value)=map.get_mut(&key){value.0=false;}
 }
-// Original clModeAction::eBTN values, merged by the native workButton hook.
-const MISSILE:u32=1; const GUN:u32=2; const TARGET:u32=4; const THROTTLE:u32=8;
-const BRAKE:u32=16; const VIEW:u32=256; const LEVEL:u32=512;
-const YAW_RIGHT:u32=4096; const YAW_LEFT:u32=8192;
-const PAUSE:u32=0x40000; const RADAR:u32=0x80000;
-fn key_action(k:K,modern:bool)->u32 {
-    match k {
-        K::Q=>YAW_LEFT,K::E=>YAW_RIGHT,K::LCtrl|K::RCtrl=>BRAKE,
-        K::LShift|K::RShift=>THROTTLE,K::Return=>MISSILE,K::J=>GUN,
-        K::Space=>if modern{THROTTLE}else{GUN},
-        K::L=>if modern{MISSILE}else{LEVEL},K::G=>LEVEL,K::T=>TARGET,
-        K::Tab=>if modern{RADAR}else{TARGET},K::M=>RADAR,K::V=>VIEW,
-        K::Escape|K::F1=>PAUSE,_=>0,
-    }
-}
-fn pad_action(b:Button)->u32 {
-    match b {Button::A=>GUN,Button::B=>MISSILE,Button::Y=>TARGET,
-        Button::LeftShoulder|Button::DPadLeft=>YAW_LEFT,
-        Button::RightShoulder|Button::DPadRight=>YAW_RIGHT,
-        Button::Start=>PAUSE,Button::Back=>RADAR,Button::RightStick=>VIEW,
-        Button::LeftStick=>LEVEL,_=>0}
-}
+/// Keys that menus use whatever [bindings] says.
+fn menu_uses(k:K)->bool {matches!(k,K::W|K::A|K::S|K::D|K::Up|K::Down|K::Left|K::Right|K::Backspace|K::F1|K::Return|K::Space|K::Escape)}
 fn menu_key(k:K)->K {match k {K::W=>K::Up,K::S=>K::Down,K::A=>K::Left,K::D=>K::Right,K::Backspace=>K::Escape,K::F1=>K::Return,_=>k}}
 fn mouse_axis(previous:f32,delta:f32,dt:f32,sensitivity:f32)->f32 {
     let dt=dt.clamp(0.001,0.1);
@@ -112,21 +96,24 @@ fn mouse_axis(previous:f32,delta:f32,dt:f32,sensitivity:f32)->f32 {
     if value.abs()<0.001 {0.0}else{value}
 }
 impl Input {
-    fn held(&self,k:K)->bool {held(self.keys.get(&k))}
-    fn flight_buttons(&self,active:bool,modern:bool)->u32 {
-        if !active||!self.focused{return 0;}
-        let mut mask=0;
-        for (&key,value) in &self.keys {if held(Some(value)){mask|=key_action(key,modern);}}
-        for (&(_,button),value) in &self.buttons {if held(Some(value)){mask|=pad_action(button);}}
-        if self.mouse_captured {for (&button,value) in &self.mouse_buttons {if held(Some(value)){mask|=match button{MouseButton::Left=>GUN,MouseButton::Right=>MISSILE,MouseButton::Middle=>TARGET,_=>0};}}}
+    /// Every action held down: game buttons and the host-side stick ones.
+    fn held_actions(&self,modern:bool,bindings:&Bindings)->u32 {
+        if !self.focused{return 0;}
+        let mut mask=self.trigger_actions;
+        for (&key,value) in &self.keys {if held(Some(value)){mask|=bindings.actions(Source::Key(key),modern);}}
+        for (&(_,button),value) in &self.buttons {if held(Some(value)){mask|=bindings.actions(Source::Pad(button),modern);}}
+        if self.mouse_captured {for (&button,value) in &self.mouse_buttons {if held(Some(value)){mask|=bindings.actions(Source::Mouse(button),modern);}}}
         mask
+    }
+    fn flight_buttons(&self,active:bool,modern:bool,bindings:&Bindings)->u32 {
+        if !active{return 0;}
+        self.held_actions(modern,bindings)&GAME_BUTTONS
     }
     pub fn mouse_axes(&self)->Coords {if self.mouse_captured{self.mouse_axes}else{(0.0,0.0)}}
     pub fn axes(&self)->(f32,f32) {
         if !desktop::in_flight()||!self.focused{return (0.0,0.0);}
-        let x=i32::from(self.held(K::D)||self.held(K::Right))-i32::from(self.held(K::A)||self.held(K::Left));
-        let y=i32::from(self.held(K::S)||self.held(K::Down))-i32::from(self.held(K::W)||self.held(K::Up));
-        (x as f32,y as f32)
+        let actions=self.held_actions(desktop::config().modern_controls,&desktop::bindings());
+        direction(actions,STICK_UP,STICK_DOWN,STICK_LEFT,STICK_RIGHT)
     }
 }
 
@@ -147,7 +134,7 @@ impl Window {
         self.desktop_input.keys.clear();self.desktop_input.touches.clear();self.desktop_input.menu_tap=None;self.desktop_input.menu_drag=None;
         self.desktop_input.buttons.clear();self.desktop_input.mouse_buttons.clear();
         self.desktop_input.mouse_delta=(0.0,0.0);self.desktop_input.mouse_axes=(0.0,0.0);
-        self.desktop_input.menu_axis=(0,0);desktop::set_flight_buttons(0);desktop::set_look_axes(0.0,0.0,false);
+        self.desktop_input.menu_axis=(0,0);self.desktop_input.trigger_actions=0;desktop::set_flight_buttons(0);desktop::set_look_axes(0.0,0.0,false);
         if self.desktop_input.mouse_captured {self._sdl_ctx.mouse().set_relative_mouse_mode(false);self.desktop_input.mouse_captured=false;}
         self.dpad_state=super::DpadState{left:false,right:false,up:false,down:false,active:false};
         self.stick_active=false;self.virtual_accelerometer_last=None;
@@ -199,7 +186,7 @@ impl Window {
                 let was_open=desktop::menu_open();
                 if desktop::settings_key(k,down,repeat){if !was_open&&desktop::menu_open(){self.release_native_touches();}return true;}
                 if !self.desktop_input.focused {return true;}
-                let mapped=matches!(k,K::W|K::A|K::S|K::D|K::Up|K::Down|K::Left|K::Right|K::Backspace|K::F1|K::Kp2|K::Kp4|K::Kp6|K::Kp8)||key_action(k,desktop::config().modern_controls)!=0;
+                let mapped=menu_uses(k)||desktop::bindings().actions(Source::Key(k),desktop::config().modern_controls)!=0;
                 if !mapped{return false;}
                 if !repeat {set_held(&mut self.desktop_input.keys,k,down);}
                 if down&&!desktop::in_flight(){let k=menu_key(k);if !repeat||matches!(k,K::Up|K::Down|K::Left|K::Right){self.native_menu_key(k);}}
@@ -282,12 +269,19 @@ impl Window {
         let now=Instant::now();let dt=now.duration_since(self.desktop_input.last_update).as_secs_f32();self.desktop_input.last_update=now;
         let (dx,dy)=std::mem::replace(&mut self.desktop_input.mouse_delta,(0.0,0.0));
         self.desktop_input.mouse_axes=(mouse_axis(self.desktop_input.mouse_axes.0,dx,dt,config.mouse_sensitivity),mouse_axis(self.desktop_input.mouse_axes.1,dy,dt,config.mouse_sensitivity));
-        let mut desired=HashMap::new();let mut mask=self.desktop_input.flight_buttons(flying,config.modern_controls);
-        let (mut look_x,mut look_y)=look_keys(&self.desktop_input.keys);
+        let bindings=desktop::bindings();
+        self.desktop_input.trigger_actions=0;
         if flying {
             for controller in &self.controllers {
-                if controller.axis(Axis::TriggerRight)>4096 {mask|=THROTTLE;}
-                if controller.axis(Axis::TriggerLeft)>4096 {mask|=BRAKE;}
+                for (axis,trigger) in [(Axis::TriggerRight,Trigger::Right),(Axis::TriggerLeft,Trigger::Left)] {
+                    if controller.axis(axis)>4096 {self.desktop_input.trigger_actions|=bindings.actions(Source::Trigger(trigger),config.modern_controls);}
+                }
+            }
+        }
+        let mut desired=HashMap::new();let mask=self.desktop_input.flight_buttons(flying,config.modern_controls,&bindings);
+        let (mut look_x,mut look_y)=direction(self.desktop_input.held_actions(config.modern_controls,&bindings),LOOK_UP,LOOK_DOWN,LOOK_LEFT,LOOK_RIGHT);
+        if flying {
+            for controller in &self.controllers {
                 look_x+=controller_axis(controller.axis(Axis::RightX),config.deadzone);
                 look_y+=controller_axis(controller.axis(Axis::RightY),config.deadzone);
             }
@@ -321,17 +315,20 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bindings::*;
+    fn defaults()->Bindings {Bindings::default()}
 
     #[test]
     fn look_stick_deadzone_and_keyboard_do_not_generate_flight_buttons() {
         assert_eq!(controller_axis(i16::MIN,0.15),-1.0);
         assert_eq!(controller_axis(i16::MAX,0.15),1.0);
         assert_eq!(controller_axis(4000,0.15),0.0);
-        let mut keys=HashMap::new();
-        set_held(&mut keys,K::Kp6,true);set_held(&mut keys,K::Kp8,true);
-        assert_eq!(look_keys(&keys),(1.0,-1.0));
-        for k in [K::Kp2,K::Kp4,K::Kp6,K::Kp8] {assert_eq!(key_action(k,true),0);}
-        keys.clear();assert_eq!(look_keys(&keys),(0.0,0.0));
+        let mut input=Input::default();
+        set_held(&mut input.keys,K::Kp6,true);set_held(&mut input.keys,K::Kp8,true);
+        let look=|input:&Input|direction(input.held_actions(true,&defaults()),LOOK_UP,LOOK_DOWN,LOOK_LEFT,LOOK_RIGHT);
+        assert_eq!(look(&input),(1.0,-1.0));
+        assert_eq!(input.flight_buttons(true,true,&defaults()),0);
+        input.keys.clear();assert_eq!(look(&input),(0.0,0.0));
     }
 
     #[test]
@@ -352,11 +349,54 @@ mod tests {
     fn modern_layout_does_not_mix_legacy_space_and_tab_actions() {
         let mut input=Input::default();
         for key in [K::Space,K::Tab,K::L,K::Q,K::J]{set_held(&mut input.keys,key,true);}
-        assert_eq!(input.flight_buttons(true,true),THROTTLE|RADAR|MISSILE|YAW_LEFT|GUN);
-        assert_eq!(input.flight_buttons(true,false),GUN|TARGET|LEVEL|YAW_LEFT);
-        assert_eq!(input.flight_buttons(false,true),0);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),THROTTLE|RADAR|MISSILE|YAW_LEFT|GUN);
+        assert_eq!(input.flight_buttons(true,false,&defaults()),GUN|TARGET|LEVEL|YAW_LEFT);
+        assert_eq!(input.flight_buttons(false,true,&defaults()),0);
         input.focused=false;
-        assert_eq!(input.flight_buttons(true,true),0);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),0);
+    }
+
+    #[test]
+    fn bindings_move_actions_between_keys_buttons_triggers_and_the_mouse() {
+        let (b,problems)=Bindings::from_settings("[bindings]
+gun = key:K, pad:rt
+stick_up = key:I
+look_left = pad:x
+throttle = mouse:right
+");
+        assert!(problems.is_empty(),"{problems:?}");
+        let mut input=Input::default();
+        for key in [K::J,K::K,K::I,K::W] {set_held(&mut input.keys,key,true);}
+        set_held(&mut input.buttons,(1,Button::A),true);
+        set_held(&mut input.buttons,(1,Button::X),true);
+        assert_eq!(input.flight_buttons(true,true,&b),GUN);
+        let actions=input.held_actions(true,&b);
+        assert_eq!(direction(actions,STICK_UP,STICK_DOWN,STICK_LEFT,STICK_RIGHT),(0.0,-1.0));
+        assert_eq!(direction(actions,LOOK_UP,LOOK_DOWN,LOOK_LEFT,LOOK_RIGHT),(-1.0,0.0));
+        // W no longer moves the stick; I alone does.
+        input.keys.clear();set_held(&mut input.keys,K::W,true);
+        assert_eq!(direction(input.held_actions(true,&b),STICK_UP,STICK_DOWN,STICK_LEFT,STICK_RIGHT),(0.0,0.0));
+        input.trigger_actions=b.actions(Source::Trigger(Trigger::Right),true);
+        assert_eq!(input.flight_buttons(true,true,&b),GUN);
+        set_held(&mut input.mouse_buttons,MouseButton::Right,true);
+        assert_eq!(input.flight_buttons(true,true,&b),GUN);
+        input.mouse_captured=true;
+        assert_eq!(input.flight_buttons(true,true,&b),GUN|THROTTLE);
+        input.focused=false;
+        assert_eq!(input.held_actions(true,&b),0);
+    }
+
+    #[test]
+    fn menu_keys_stay_mapped_when_their_flight_actions_move() {
+        let (b,_)=Bindings::from_settings("[bindings]
+pause = key:P
+missile = key:K
+stick_up = key:I
+");
+        for k in [K::Escape,K::Return,K::W,K::Up] {
+            assert_eq!(b.actions(Source::Key(k),true),0);
+            assert!(menu_uses(k));
+        }
     }
 
     #[test]
@@ -367,9 +407,9 @@ mod tests {
         input.buttons.insert((2,Button::A),(true,expired));
         input.keys.insert(K::Space,(true,expired));
         set_held(&mut input.buttons,(1,Button::A),false);
-        assert_eq!(input.flight_buttons(true,true),GUN|THROTTLE);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),GUN|THROTTLE);
         set_held(&mut input.buttons,(2,Button::A),false);
-        assert_eq!(input.flight_buttons(true,true),THROTTLE);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),THROTTLE);
     }
 
     #[test]
@@ -377,9 +417,9 @@ mod tests {
         let mut input=Input::default();
         set_held(&mut input.keys,K::L,true);
         set_held(&mut input.keys,K::L,false);
-        assert_eq!(input.flight_buttons(true,true),MISSILE);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),MISSILE);
         input.keys.get_mut(&K::L).unwrap().1=Instant::now()-Duration::from_secs(1);
-        assert_eq!(input.flight_buttons(true,true),0);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),0);
     }
 
     #[test]
@@ -388,10 +428,10 @@ mod tests {
         set_held(&mut input.mouse_buttons,MouseButton::Left,true);
         set_held(&mut input.mouse_buttons,MouseButton::Right,true);
         set_held(&mut input.buttons,(1,Button::RightShoulder),true);
-        assert_eq!(input.flight_buttons(true,true),YAW_RIGHT);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),YAW_RIGHT);
         input.mouse_captured=true;
-        assert_eq!(input.flight_buttons(true,true),YAW_RIGHT|GUN|MISSILE);
-        assert_eq!(input.flight_buttons(false,true),0);
+        assert_eq!(input.flight_buttons(true,true,&defaults()),YAW_RIGHT|GUN|MISSILE);
+        assert_eq!(input.flight_buttons(false,true,&defaults()),0);
     }
 
     #[test]
