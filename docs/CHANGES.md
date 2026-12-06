@@ -32,7 +32,7 @@ compiled EXE or enhancement assets.
 ## Fork changes since the upstream export
 
 This fork (`Tzeentchnet/AC-Xi-Windows-Native-Recompilation`, branch
-`improvements-quick-fixes`) builds on upstream `main` at `e473387`. The changes
+`main`) builds on upstream `main` at `e473387`. The changes
 below were made 4–6 December 2026. Each commit message gives the reasoning and
 what was checked; [VERIFICATION.md](VERIFICATION.md) records the live runs.
 

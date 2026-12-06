@@ -1,7 +1,7 @@
 # Ace Combat Xi — Windows native recompilation
 
 > **This is a fork** of [uzir1127/AC-Xi-Windows-Native-Recompilation](https://github.com/uzir1127/AC-Xi-Windows-Native-Recompilation).
-> Its changes are on the `improvements-quick-fixes` branch, on top of upstream
+> Its changes are on `main`, on top of upstream
 > `main` at `e473387` (29 October 2026). [Changes from upstream](#changes-from-upstream)
 > lists what is different. The fork has no release of its own: to play with
 > these changes, build from source.
@@ -34,7 +34,7 @@ Then run these commands, replacing the example paths with your own. The build
 checks that your IPA is the supported version.
 
 ```powershell
-git clone -b improvements-quick-fixes https://github.com/Tzeentchnet/AC-Xi-Windows-Native-Recompilation.git
+git clone https://github.com/Tzeentchnet/AC-Xi-Windows-Native-Recompilation.git
 cd AC-Xi-Windows-Native-Recompilation
 python -m pip install -r requirements.txt
 .\build.ps1 -IpaPath 'D:\Games\ACXi\game.ipa' -LlvmMingwRoot 'C:\Tools\llvm-mingw' -RunTests
@@ -116,8 +116,8 @@ clean source build validation is recorded separately in [SOURCE_VALIDATION.md](d
 
 This fork's dependency updates were checked with scripted runs on an RTX 5070,
 and its controller changes with a wired Xbox One controller in flight. The game
-volume setting has been checked in game. `[bindings]` remapping passes its
-automated tests but has not yet been tried in game. [VERIFICATION.md](docs/VERIFICATION.md) has the
+volume setting and `[bindings]` remapping have both been checked in game.
+[VERIFICATION.md](docs/VERIFICATION.md) has the
 details of each check.
 
 ## Changes from upstream

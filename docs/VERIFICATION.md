@@ -156,9 +156,8 @@ binding parsing, defaults, unbinding, inputs bound to several actions, fixed
 menu keys and keeping the section when F4 saves. GitHub Actions runs the same
 build on every push.
 
-The game volume setting has since been checked in game.
-
-Not covered: no remapped layout has been tried in game.
+Both the game volume setting and `[bindings]` remapping have since been
+checked in game.
 
 ## Distribution boundary
 
