@@ -112,6 +112,41 @@ with code 0.
 Not covered: nobody has listened to the result, and flight (3D positioned
 sound, many sources at once) was not reached.
 
+## Physical controller and input changes — 5 December 2026
+
+The project owner played missions on the SDL 2.32.10 build with a wired Xbox
+One controller (USB, `045E:02D1`), with Steam running.
+
+- Flight controls, buttons and the settings chord work when the controller is
+  connected before launch. When the controller turned off and on again during
+  a session, the game followed each disconnect and reconnect.
+- Rumble works. With `ACXI_TRACE_RUMBLE=1`, a short flight sent 27 rumble
+  events on SDL's default Windows backend and 67 with
+  `SDL_JOYSTICK_RAWINPUT=0`; the controller vibrated in both runs and SDL
+  rejected none of them. Under the default RawInput backend, SDL refuses
+  rumble until the first button press has matched the controller to its XInput
+  slot. The game's existing retry handles this.
+- The controller's XInput interface disappeared from Windows several times
+  while the USB device stayed present, also with the game closed. This is
+  outside the runtime and still unexplained (Steam Input is a suspect).
+
+The stick felt weak. The game's own tilt conversion
+(`clAcceleToAnalog::Process`) is linear, has no deadzone, and reaches full
+input at 10° of pitch and 18° of roll, or 12.5° and 25° with the alternative
+in-game setting (`SetAngleRange`). The runtime already maps full stick to
+±30°, so the 15% stick deadzone was what removed the fine control. The
+default is now 5%, in 1% steps from 0–25%; saved values above 25% load as 25%.
+A trial setting that scaled stick tilt up to 200% made no clear difference and
+was dropped.
+
+Other input changes: the Xbox/Guide button no longer opens the settings,
+because Steam and Windows Game Bar also react to it (View+Start still does).
+Mouse, keyboard and stick now add together; before, a resting stick that read
+just outside the deadzone silenced the mouse on that axis.
+
+Not covered: Bluetooth and other controllers, plugging a controller in for
+the first time during a session, and mouse flight after the fix.
+
 ## Distribution boundary
 
 This report was initially published with the documentation-only repository.

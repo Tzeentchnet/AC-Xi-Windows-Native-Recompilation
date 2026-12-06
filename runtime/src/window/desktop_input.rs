@@ -7,14 +7,14 @@ use std::time::{Duration,Instant};
 
 /// The original in-game option owns controller pitch inversion. Only apply
 /// the host keyboard/mouse preference before combining those input sources.
+/// The sources add up. A connected controller whose resting stick reads just
+/// outside the deadzone must not switch the mouse off on that axis.
 pub(super) fn flight_axes(config:desktop::Config,controller:Coords,keyboard:Coords,mouse:Coords)->Coords {
-    let (mut x,mut y)=controller;
+    let (x,y)=controller;
     let (kx,mut ky)=keyboard;
     let (mx,mut my)=mouse;
     if config.invert_pitch {ky=-ky;my=-my;}
-    if x==0.0&&kx==0.0 {x=mx;}
-    if y==0.0&&ky==0.0 {y=my;}
-    ((x+kx).clamp(-1.0,1.0),(y+ky).clamp(-1.0,1.0))
+    ((x+kx+mx).clamp(-1.0,1.0),(y+ky+my).clamp(-1.0,1.0))
 }
 pub(super) fn controller_axis(axis:i16,deadzone:f32)->f32 {
     let axis=(axis as f32/32767.0).clamp(-1.0,1.0);
@@ -338,7 +338,10 @@ mod tests {
     fn host_inversion_never_reverses_controller_pitch() {
         let c=desktop::Config::default();
         assert_eq!(flight_axes(c,(0.4,0.6),(0.0,0.0),(0.0,0.0)),(0.4,0.6));
-        assert_eq!(flight_axes(c,(0.0,0.5),(0.0,0.25),(0.0,1.0)),(0.0,0.75));
+        assert_eq!(flight_axes(c,(0.0,0.5),(0.0,0.25),(0.0,0.125)),(0.0,0.875));
+        // A resting stick slightly off centre no longer hides the mouse.
+        assert_eq!(flight_axes(c,(0.0625,0.0),(0.0,0.0),(0.5,0.5)),(0.5625,0.5));
+        assert_eq!(flight_axes(c,(0.5,0.0),(1.0,0.0),(0.5,0.0)),(1.0,0.0));
         let c=desktop::Config {invert_pitch:true,..Default::default()};
         assert_eq!(flight_axes(c,(0.4,0.6),(0.0,0.0),(0.0,0.0)),(0.4,0.6));
         assert_eq!(flight_axes(c,(0.0,0.0),(0.4,0.6),(0.0,0.0)),(0.4,-0.6));

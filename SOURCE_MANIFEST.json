@@ -64,8 +64,8 @@
     "sha256": "d9aad10f305e47440680ad4768f27d04bed362c2ffaa58c5f068708a3aa330df"
   },
   "docs/VERIFICATION.md": {
-    "bytes": 8025,
-    "sha256": "65d7389a4f49859b95b4e583b466dadfc3d42a2cd00934a2061bf7cb4eece0d1"
+    "bytes": 10020,
+    "sha256": "50eae737e870b3800aabf950297f3af65234dc5cdc93b1b438b394ac577ddd14"
   },
   "licenses/LICENSE.ANGLE.txt": {
     "bytes": 1643,
@@ -200,8 +200,8 @@
     "sha256": "19b7c26eaf029c9c47b003a045af7b8a2c19959c46a46b2a7f4d2024b38f59cd"
   },
   "runtime/src/desktop.rs": {
-    "bytes": 27270,
-    "sha256": "6a47188c7c4a28a6ce1f56fd35e3ba33a550519efbf4285c2cfc2e7ac2e97ca1"
+    "bytes": 27734,
+    "sha256": "3e42da04fd41fc90c0a562dae549c842df769420d79a35fbb1194379edb16ce1"
   },
   "runtime/src/dyld.rs": {
     "bytes": 34731,
@@ -1400,8 +1400,8 @@
     "sha256": "53c713eda70cd16d69f00b29d603b6af4c834186e60a8bfc56368aeab06d1d6c"
   },
   "runtime/src/window/desktop_input.rs": {
-    "bytes": 26079,
-    "sha256": "cd33a62c112b473d4df5f7a9290dba6832a00c24bd67600b802a72b27803a2fe"
+    "bytes": 26397,
+    "sha256": "d42abc3b20cfbb3acb72b775b6169f78fd05b99cc59f9746ddf4c8d6a3def1f2"
   },
   "runtime/src/window/rumble.rs": {
     "bytes": 13126,

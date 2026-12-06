@@ -12,7 +12,10 @@ const SETTINGS_ROWS: usize = 16;
 const ROW_TOP: usize = 105;
 const ROW_HEIGHT: usize = 23;
 const SAVE_ROW: usize = 14;
-const DEADZONE_STEPS: i32 = 20; // 0.05 per step, 0.0..=0.5
+// 1% per step, 0%..=25%. The game's own tilt conversion has no deadzone and
+// reaches full input at 10-25 degrees, so small stick movements matter.
+const DEADZONE_STEPS: i32 = 100;
+const DEADZONE_MAX: i32 = 25;
 const VIBRATION_STEPS: i32 = 20; // 5% per step, 0.0..=1.0; default 0.65 is on the grid
 const ANISOTROPY_LEVELS: [u32;5] = [1,2,4,8,16];
 // Store the pair together so readers never see a partially updated setting.
@@ -20,7 +23,7 @@ const ANISOTROPY_LEVELS: [u32;5] = [1,2,4,8,16];
 static ACTIVE_GRAPHICS: AtomicU64 = AtomicU64::new((2u64 << 32) | 4);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Config { pub resolution: usize, pub render_scale: u32, pub anisotropy: u32, pub hd_assets: bool, pub fullscreen: bool, pub touch_buttons: bool, pub invert_pitch: bool, pub deadzone: f32, pub performance_overlay: bool, pub modern_controls: bool, pub mouse_flight: bool, pub mouse_sensitivity: f32, pub controller_vibration: f32, pub auto_save: bool }
-impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:2,anisotropy:4,hd_assets:false,fullscreen:false,touch_buttons:false,invert_pitch:false,deadzone:0.15,performance_overlay:false,modern_controls:true,mouse_flight:true,mouse_sensitivity:1.0,controller_vibration:0.65,auto_save:false } } }
+impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:2,anisotropy:4,hd_assets:false,fullscreen:false,touch_buttons:false,invert_pitch:false,deadzone:0.05,performance_overlay:false,modern_controls:true,mouse_flight:true,mouse_sensitivity:1.0,controller_vibration:0.65,auto_save:false } } }
 impl Config {
     fn from_settings(text:&str)->Self {
         let mut config=Self::default();
@@ -35,7 +38,7 @@ impl Config {
             "controller_vibration"=>if let Ok(n)=v.trim().parse::<f32>() {if n.is_finite(){config.controller_vibration=n.clamp(0.0,1.0);}},
             "mouse_sensitivity"=>if let Ok(n)=v.trim().parse::<f32>() {if n.is_finite(){config.mouse_sensitivity=n.clamp(0.25,3.0);}},
             "performance_overlay"=>config.performance_overlay=v.trim()=="true", "fullscreen"=>config.fullscreen=v.trim()=="true", "touch_buttons"=>config.touch_buttons=v.trim()=="true", "invert_pitch"=>config.invert_pitch=v.trim()=="true",
-            "deadzone"=>if let Ok(n)=v.trim().parse::<f32>() { if n.is_finite(){config.deadzone=n.clamp(0.0,0.5);} }, _=>{} } } }
+            "deadzone"=>if let Ok(n)=v.trim().parse::<f32>() { if n.is_finite(){config.deadzone=n.clamp(0.0,0.25);} }, _=>{} } } }
         config
     }
     fn settings_text(self)->String {
@@ -115,7 +118,7 @@ fn change(s:&mut State,delta:i32) {
         8=>s.config.modern_controls=!s.config.modern_controls,
         9=>s.config.mouse_flight=!s.config.mouse_flight,
         10=>s.config.mouse_sensitivity=(s.config.mouse_sensitivity+delta as f32*0.25).clamp(0.25,3.0),
-        11=>s.config.deadzone=step(s.config.deadzone,delta,DEADZONE_STEPS,DEADZONE_STEPS/2),
+        11=>s.config.deadzone=step(s.config.deadzone,delta,DEADZONE_STEPS,DEADZONE_MAX),
         12=>s.config.controller_vibration=step(s.config.controller_vibration,delta,VIBRATION_STEPS,VIBRATION_STEPS),
         13=>s.config.auto_save=!s.config.auto_save,
         SAVE_ROW=>save_settings(s),
@@ -145,7 +148,9 @@ pub fn settings_click(x:f32,y:f32)->bool {
 }
 pub fn controller_menu(button:sdl2::controller::Button,down:bool)->bool {
     use sdl2::controller::Button as B;
-    if button==B::Guide { return settings_key(Keycode::F4,down,false); }
+    // The Xbox/Guide button is left alone: Steam and Windows Game Bar react to
+    // it globally, so it would open their overlays as well. View+Start opens
+    // the settings instead (handled by the caller).
     if !menu_open(){return false;}
     let k=match button {B::DPadUp=>Keycode::Up,B::DPadDown=>Keycode::Down,B::DPadLeft=>Keycode::Left,B::DPadRight=>Keycode::Right,B::A=>Keycode::Return,B::B|B::Start=>Keycode::Escape,_=>return true};
     settings_key(k,down,false)
@@ -300,7 +305,7 @@ mod tests {
         let path=test_settings_path("roundtrip");
         write_settings(&path,Config::default()).unwrap();
         for on in [true,false] {
-            let c=Config{resolution:4,render_scale:4,anisotropy:16,hd_assets:on,fullscreen:on,touch_buttons:on,invert_pitch:on,deadzone:0.35,performance_overlay:on,modern_controls:on,mouse_flight:on,mouse_sensitivity:2.75,controller_vibration:0.4,auto_save:on};
+            let c=Config{resolution:4,render_scale:4,anisotropy:16,hd_assets:on,fullscreen:on,touch_buttons:on,invert_pitch:on,deadzone:0.23,performance_overlay:on,modern_controls:on,mouse_flight:on,mouse_sensitivity:2.75,controller_vibration:0.4,auto_save:on};
             write_settings(&path,c).unwrap();
             assert_eq!(Config::from_settings(&std::fs::read_to_string(&path).unwrap()),c);
         }
@@ -340,20 +345,23 @@ mod tests {
 
     #[test]
     fn controller_rows_step_on_a_grid_and_save_exactly() {
-        assert_eq!(step(0.15,1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.2);
-        assert_eq!(step(0.15,-1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.1);
-        assert_eq!(step(0.5,1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.5);
-        assert_eq!(step(0.0,-1,DEADZONE_STEPS,DEADZONE_STEPS/2),0.0);
+        assert_eq!(Config::default().deadzone,0.05);
+        assert_eq!(step(0.05,1,DEADZONE_STEPS,DEADZONE_MAX),0.06);
+        assert_eq!(step(0.05,-1,DEADZONE_STEPS,DEADZONE_MAX),0.04);
+        assert_eq!(step(0.25,1,DEADZONE_STEPS,DEADZONE_MAX),0.25);
+        assert_eq!(step(0.0,-1,DEADZONE_STEPS,DEADZONE_MAX),0.0);
+        // Files saved with the old 50% maximum load at the new maximum.
+        assert_eq!(Config::from_settings("deadzone=0.5").deadzone,0.25);
         // Off-grid values from hand-edited files snap to the grid.
-        assert_eq!(step(0.13,0,DEADZONE_STEPS,DEADZONE_STEPS/2),0.15);
+        assert_eq!(step(0.133,0,DEADZONE_STEPS,DEADZONE_MAX),0.13);
         assert_eq!(step(0.65,1,VIBRATION_STEPS,VIBRATION_STEPS),0.7);
         assert_eq!(step(0.65,-1,VIBRATION_STEPS,VIBRATION_STEPS),0.6);
         assert_eq!(step(Config::default().controller_vibration,0,VIBRATION_STEPS,VIBRATION_STEPS),Config::default().controller_vibration);
-        assert_eq!(step(Config::default().deadzone,0,DEADZONE_STEPS,DEADZONE_STEPS/2),Config::default().deadzone);
+        assert_eq!(step(Config::default().deadzone,0,DEADZONE_STEPS,DEADZONE_MAX),Config::default().deadzone);
         assert_eq!(step(1.0,1,VIBRATION_STEPS,VIBRATION_STEPS),1.0);
         let mut deadzone=0.0;let mut vibration=0.0;
         for _ in 0..DEADZONE_STEPS {
-            deadzone=step(deadzone,1,DEADZONE_STEPS,DEADZONE_STEPS/2);vibration=step(vibration,1,VIBRATION_STEPS,VIBRATION_STEPS);
+            deadzone=step(deadzone,1,DEADZONE_STEPS,DEADZONE_MAX);vibration=step(vibration,1,VIBRATION_STEPS,VIBRATION_STEPS);
             let c=Config{deadzone,controller_vibration:vibration,..Config::default()};
             assert_eq!(Config::from_settings(&c.settings_text()),c);
             assert!(!c.settings_text().contains("0000"));
@@ -387,7 +395,7 @@ mod tests {
     #[test]
     fn every_graphics_choice_round_trips_with_other_preferences() {
         for render_scale in 1..=4 {for anisotropy in ANISOTROPY_LEVELS {
-            let c=Config {render_scale,anisotropy,hd_assets:false,resolution:4,fullscreen:true,touch_buttons:false,invert_pitch:true,deadzone:0.35,performance_overlay:true,modern_controls:false,mouse_flight:false,mouse_sensitivity:1.75,controller_vibration:0.35,auto_save:true};
+            let c=Config {render_scale,anisotropy,hd_assets:false,resolution:4,fullscreen:true,touch_buttons:false,invert_pitch:true,deadzone:0.07,performance_overlay:true,modern_controls:false,mouse_flight:false,mouse_sensitivity:1.75,controller_vibration:0.35,auto_save:true};
             assert_eq!(Config::from_settings(&c.settings_text()),c);
         }}
     }
