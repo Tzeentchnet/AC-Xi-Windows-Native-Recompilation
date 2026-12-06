@@ -18,6 +18,18 @@ unexpected compiled/archive payloads. It compares candidate file contents agains
 the IPA, writes `SOURCE_MANIFEST.json`, verifies ZIP CRC and hashes every archived
 member. The archive output must be outside the project and must not already exist.
 
+The private-path check knows only the original author's identifiers. To add your
+own, such as your user folder or email address, list them in
+`local/private-patterns.txt`, one per line (`#` starts a comment line), or in the
+`ACXI_PRIVATE_PATTERNS` environment variable, separated by `;`. Each entry is a
+literal string, matched without regard to case, and `/` and `\` match each other.
+`local/` is never published, so the list itself stays private:
+
+```text
+C:\Users\yourname
+you@example.com
+```
+
 `local/`, generated pages, caches, saves, settings, original game files and the
 private enhanced assets are excluded from the source tree and ZIP. Git ignores
 private outputs, but the archive is built from its own checked file list rather

@@ -48,8 +48,8 @@
     "sha256": "36db1dc7bcabc61c4bf6688d9d1881de3599aa5caecde3270968d3a562acd4eb"
   },
   "docs/PUBLISHING.md": {
-    "bytes": 6532,
-    "sha256": "deb3fcee25d066b058c538cc03f41739b5628a56176692f2d7e627df397b14e0"
+    "bytes": 7029,
+    "sha256": "4eb4db042f05fd289d3cb3dcdf5fa27a48415060817632fb700883bba0e70844"
   },
   "docs/SOFTFLOAT_UPSTREAM.txt": {
     "bytes": 186,
@@ -9936,8 +9936,8 @@
     "sha256": "0916426ecd3abfb57d15e447e26af6e4886ec1bfe2c944217074b6a37acfbe70"
   },
   "tools/audit_release.py": {
-    "bytes": 7132,
-    "sha256": "763b47c0adabe6971c4efb087fe327710780b474be5e554a48f72b5cd413fa85"
+    "bytes": 8311,
+    "sha256": "fce5fcda6ba4843594bbe0414aa3ba288e4122f39d491ba4bacca1d016f3dc28"
   },
   "tools/fetch_angle.py": {
     "bytes": 1983,

@@ -20,6 +20,29 @@ PRIVATE_DIRS = {"local", ".git", "runtime/target", "runtime/hd-assets", "runtime
 PRIVATE_FILES = {"runtime/touchHLE_log.txt", "runtime/acxi-settings.ini", "runtime/touchHLE_options.txt", "runtime/DUMP.txt"}
 SECRET = re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----)")
 PRIVATE_PATH = re.compile(rb"(?i)(?:C:[/\\]+Users[/\\]+Uzir|uzir1127@gmail\.com)")
+PRIVATE_PATTERNS_FILE = ROOT / "local" / "private-patterns.txt"
+PRIVATE_PATTERNS_ENV = "ACXI_PRIVATE_PATTERNS"
+
+
+def extra_private_patterns():
+    """Your own identifiers that must not appear in the source tree.
+
+    Each entry is a literal string, matched without regard to case; in a path,
+    / and \\ match each other. Entries come from local/private-patterns.txt (one
+    per line, lines starting with # are comments) and from ACXI_PRIVATE_PATTERNS
+    (separated by ;).
+    """
+    entries = []
+    if PRIVATE_PATTERNS_FILE.is_file():
+        entries += [line for line in PRIVATE_PATTERNS_FILE.read_text(encoding="utf-8").splitlines()
+                    if not line.lstrip().startswith("#")]
+    entries += os.environ.get(PRIVATE_PATTERNS_ENV, "").split(";")
+    alternatives = []
+    for entry in (entry.strip() for entry in entries):
+        if entry:
+            pieces = re.split(rb"[/\\]+", entry.encode("utf-8"))
+            alternatives.append(rb"[/\\]+".join(re.escape(piece) for piece in pieces))
+    return re.compile(rb"(?i)(?:" + b"|".join(alternatives) + rb")") if alternatives else None
 
 
 def digest(path):
@@ -49,6 +72,7 @@ def source_files():
 def audit():
     vendor = json.loads((ROOT / "dependencies/vendor-files.json").read_text())
     files = source_files()
+    extra = extra_private_patterns()
     manifest = {}
     for path in files:
         name = path.relative_to(ROOT).as_posix()
@@ -75,7 +99,7 @@ def audit():
             data = path.read_bytes()
             if data.startswith((b"MZ", b"PK\x03\x04", b"\x7fELF")):
                 raise ValueError("Unexpected compiled/archive payload: " + name)
-            if SECRET.search(data) or PRIVATE_PATH.search(data):
+            if SECRET.search(data) or PRIVATE_PATH.search(data) or (extra and extra.search(data)):
                 raise ValueError("Credential or personal path pattern: " + name)
         if name != "SOURCE_MANIFEST.json":
             manifest[name] = {"bytes": path.stat().st_size, "sha256": digest(path)}
