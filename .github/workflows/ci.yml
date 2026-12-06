@@ -86,6 +86,10 @@ jobs:
         run: |
           $env:PATH = (Join-Path $env:RUNNER_TEMP 'llvm-mingw/bin') + ';' + $env:PATH
           python tools/aot/difftest.py --jobs 4
+      - name: VFP fast-path equivalence test
+        run: |
+          $env:PATH = (Join-Path $env:RUNNER_TEMP 'llvm-mingw/bin') + ';' + $env:PATH
+          python tools/aot/vfptest.py --cases 5000000
       - name: Block transformation test (public dylibs)
         run: |
           $env:PATH = (Join-Path $env:RUNNER_TEMP 'llvm-mingw/bin') + ';' + $env:PATH

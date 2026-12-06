@@ -4,8 +4,8 @@
     "sha256": "71d24011f3c88606caab7497941d5af9d257722ff24e7a705902f667b45a05b1"
   },
   ".github/workflows/ci.yml": {
-    "bytes": 3747,
-    "sha256": "89005506aeb6e39a99f7b253aba87862d37c6105a9955d4a6a73da50aa27408f"
+    "bytes": 3947,
+    "sha256": "87d948fad3a0d734ec854eff1e21c2d2d80066c94c250984a69ea9af2fd55326"
   },
   ".gitignore": {
     "bytes": 313,
@@ -48,8 +48,8 @@
     "sha256": "36db1dc7bcabc61c4bf6688d9d1881de3599aa5caecde3270968d3a562acd4eb"
   },
   "docs/PUBLISHING.md": {
-    "bytes": 5424,
-    "sha256": "cc8062dc7f8931c30412418d484ff25945fce6258d8e2085cbca2c33013d2d7b"
+    "bytes": 6532,
+    "sha256": "deb3fcee25d066b058c538cc03f41739b5628a56176692f2d7e627df397b14e0"
   },
   "docs/SOFTFLOAT_UPSTREAM.txt": {
     "bytes": 186,
@@ -184,8 +184,8 @@
     "sha256": "1183b462d2aedfa510e6789f52ae2b7bfceca2ad7e8c46a1beaaf5fd41ab92ae"
   },
   "runtime/src/cpu/aot_wrapper/vfp/acxi_softfloat.c": {
-    "bytes": 5910,
-    "sha256": "5dce4a02ab218663af8bfa38e303c966960072cc7d82fd654f9b4d6a256a3e6b"
+    "bytes": 11008,
+    "sha256": "5b440b5226f83748571d9d7e2422b7cc2df2fffed8602d19b410b330111dfb13"
   },
   "runtime/src/cpu/aot_wrapper/vfp/acxi_softfloat.h": {
     "bytes": 697,
@@ -9922,6 +9922,14 @@
   "tools/aot/trampoline.c": {
     "bytes": 3774,
     "sha256": "22db862481fa2fc8c621dd097ca00d99d195e8fdfed1cc03faf53efaa803c29a"
+  },
+  "tools/aot/vfptest.c": {
+    "bytes": 12053,
+    "sha256": "93954881b7c2286742c731076deaa641ca6fc9861423e25ffc60038a5305f7da"
+  },
+  "tools/aot/vfptest.py": {
+    "bytes": 3111,
+    "sha256": "06705b4830d84f5ceb96acb07e8d5257a865b026016e201f1de3869eac4f3eca"
   },
   "tools/apply_port_hooks.py": {
     "bytes": 10286,

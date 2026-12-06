@@ -90,6 +90,27 @@ LDREX/STREX are not covered. With the default 8 states per encoding, the full
 corpus (about 59,000 encodings) takes about a minute. Run it after any change to
 `generate_aot.py` or to the header helpers.
 
+## Checking the VFP fast path
+
+`runtime/src/cpu/aot_wrapper/vfp/acxi_softfloat.c` computes common VFP
+operations on the host when that is provably bit-identical to SoftFloat. That
+covers f32 arithmetic, compares, and int/float and f32/f64 conversions with
+normal or zero operands, under round-to-nearest. Every other case runs
+SoftFloat. `tools/aot/vfptest.py` links that file twice: once as shipped, and
+once with `ACXI_VFP_NO_FAST` as the pure SoftFloat reference. It then compares
+results and the whole FPSCR on random and edge-case operands, in all 16
+RMode/FZ/DN combinations, starting with the cumulative flags both set and clear:
+
+```powershell
+$env:PATH = 'C:\Tools\llvm-mingw\bin;' + $env:PATH
+python tools/aot/vfptest.py                 # 2,000,000 cases per entry point, about 3 s
+python tools/aot/vfptest.py --exhaustive    # adds every f32 through the unary paths
+```
+
+It needs only a C compiler, not Unicorn or the game. It also prints per-op
+timings for both paths. Run it after any change to the wrapper, and run
+difftest as well, because difftest covers the wrapper through the translator.
+
 ## Checking the block transformation
 
 `generate_blocks.py` turns the translator's per-instruction cases into page
