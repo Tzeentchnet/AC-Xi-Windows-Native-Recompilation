@@ -67,6 +67,24 @@ Not covered: flight or long sessions on chrome-158, the GTX 1650 that showed
 the original crash, and Intel hardware. The Intel depth-clip fix is only in
 ANGLE dev builds, not in chrome-158.
 
+## SDL update to 2.32.10 — 5 December 2026
+
+SDL moved from 2.26.4 (touchHLE's `rust-sdl2` fork) to 2.32.10 (`sdl2` and
+`sdl2-sys` 0.39.0 from crates.io). The EXE reports `SDL-2.32.10`. This was
+also the first game build after the translator changes since 29 October:
+per-block tick charging, direct same-page branches, force-inlined helpers and
+the VFP fast path.
+
+The full game build passed its 71 runtime tests. With ANGLE chrome-158 on the
+same RTX 5070, the scripted F4 run (20 windowed/fullscreen changes, 8
+output-size steps, then 60 s more) gave the same window sizes as the
+previous build. The intro movie played twice, audio initialised, and the
+game quit normally with exit code 0. The log showed no errors, and SDL
+accepted 583 extra controller mappings (586 before).
+
+Not covered: no physical controller was connected, so rumble, reconnects and
+USB/Bluetooth pads on SDL 2.32 are untested. Flight was not reached.
+
 ## Distribution boundary
 
 This report was initially published with the documentation-only repository.

@@ -8,7 +8,7 @@ that content are outside this source release.
 | Component | Included material | Origin / retained notice |
 | --- | --- | --- |
 | touchHLE | Adapted runtime source | Commit `ca1de89c578e79746f33c1332e28efd106c334ba`; `runtime/LICENSE`, source headers and `docs/UPSTREAM_README.md` |
-| SDL2 | Vendored source | Commit `07d0f51fa292895443f563f0cbde4cb3802d87fa`; `runtime/vendor/SDL/LICENSE.txt` |
+| SDL2 | 2.32.10, built from the `sdl2-sys` 0.39.0 crate; headers vendored | Commit `5d249570393f7a37e037abf22cd6012a4cc56a71` (`release-2.32.10`); `runtime/vendor/SDL/LICENSE.txt` |
 | OpenAL Soft | Vendored source | Commit `23c8a35505fe6ab7a5c87754911a133b23ac75cf`; `runtime/vendor/openal-soft/COPYING` and source notices |
 | stb_image | Header and license | Commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799`; `runtime/vendor/stb/LICENSE` |
 | PVRTDecompress | Upstream decompressor source | `runtime/vendor/PVRTDecompress/README.md` and `LICENSE.md` |

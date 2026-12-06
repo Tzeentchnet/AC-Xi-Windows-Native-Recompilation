@@ -17,8 +17,10 @@ The normal installed game/save profile is not used by these scripts.
 - An internet connection for the initial Python/Rust dependency setup and the
   pinned ANGLE download, unless those dependencies are already cached.
 
-SDL, OpenAL Soft, stb_image, PVRTDecompress and the required SoftFloat sources
-are vendored with their notices. Upstream ARM support libraries and fonts are
+OpenAL Soft, stb_image, PVRTDecompress and the required SoftFloat sources are
+vendored with their notices. SDL 2 is built from the `sdl2-sys` crate, which
+Cargo downloads with its source; `runtime/vendor/SDL` holds the same SDL
+revision for the headers and license. Upstream ARM support libraries and fonts are
 also included with touchHLE's source/provenance documentation. These are
 third-party dependencies, not files taken from the ACXi IPA.
 

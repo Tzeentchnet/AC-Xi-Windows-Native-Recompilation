@@ -63,14 +63,14 @@ digest = "0.10.7"
 md-5 = "0.10.6"
 sha1 = "0.10.6"
 encoding_rs = "0.8.35"
-# We currently use a fork of rust-sdl2 because we need a fix for Android builds
-# that's not upstream yet.
+# This Windows-only fork uses upstream rust-sdl2. touchHLE's fork only added an
+# Android build fix. sdl2-sys 0.39.0 builds its bundled SDL 2.32.10
+# (release-2.32.10, 5d24957), and vendor/SDL is the same revision, because
+# acxi_hardware.cpp compiles against its headers.
 # The HIDAPI feature is enabled because rust-sdl2 hides the SDL2 sensor features
 # behind this, but the actual HIDAPI is not used by touchHLE (see window.rs).
-# Note that the submodule in vendor/SDL2/ must use exactly the same revision of
-# SDL2 that rust-sdl2 uses, so that the Android JNI interface matches.
-sdl2 = { git = "https://github.com/touchHLE/rust-sdl2", tag = "touchHLE-3", features = ["hidapi"] }
-sdl2-sys = { git = "https://github.com/touchHLE/rust-sdl2", tag = "touchHLE-3" }
+sdl2 = { version = "=0.39.0", features = ["hidapi"] }
+sdl2-sys = "=0.39.0"
 touchHLE_aot_wrapper = { path = "src/cpu/aot_wrapper" }
 touchHLE_gl_bindings = { path = "src/gles/gl_bindings" }
 touchHLE_openal_soft_wrapper = { path = "src/audio/openal_soft_wrapper" }

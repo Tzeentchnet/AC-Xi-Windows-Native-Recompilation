@@ -49,7 +49,7 @@ pub(super) unsafe fn install_keyboard_compat(window:*mut sdl2_sys::SDL_Window) {
         event.key.timestamp=sdl2_sys::SDL_GetTicks();event.key.state=u8::from(down);
         event.key.repeat=u8::from(down&&(lp&(1<<30))!=0);
         event.key.keysym.sym=code;event.key.keysym.scancode=sdl2_sys::SDL_GetScancodeFromKey(code);
-        event.key.keysym.mod_=sdl2_sys::SDL_GetModState() as u16;
+        event.key.keysym.mod_=sdl2_sys::SDL_GetModState().0 as u16;
         if lp&(1<<29)!=0 {event.key.keysym.mod_|=sdl2::keyboard::Mod::LALTMOD.bits();}
         sdl2_sys::SDL_PushEvent(&mut event);
     }
