@@ -11,6 +11,10 @@
     "bytes": 313,
     "sha256": "7c2d44deb5d510b3ee47542229ff048c37b48e5c11ee1ae52daaec8cd4e72ca1"
   },
+  ".recomp.json": {
+    "bytes": 1210,
+    "sha256": "b6448a4a9e4af6645cc4048f8cdbabbf6805bacb44873aeb3e3d861a3d6aa9f4"
+  },
   "LICENSE": {
     "bytes": 16727,
     "sha256": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
@@ -10692,8 +10696,8 @@
     "sha256": "0916426ecd3abfb57d15e447e26af6e4886ec1bfe2c944217074b6a37acfbe70"
   },
   "tools/audit_release.py": {
-    "bytes": 8311,
-    "sha256": "fce5fcda6ba4843594bbe0414aa3ba288e4122f39d491ba4bacca1d016f3dc28"
+    "bytes": 8327,
+    "sha256": "3b44e62f96f4c5cb7669b9518ae3305bc6b6aa96df3945159f91f3075aa110b2"
   },
   "tools/fetch_angle.py": {
     "bytes": 1983,

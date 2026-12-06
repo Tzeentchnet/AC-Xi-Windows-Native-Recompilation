@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {"README.md", "LICENSE", "THIRD_PARTY.md", "build.ps1", "requirements.txt",
-              ".gitignore", ".gitattributes", "SOURCE_MANIFEST.json"}
+              ".gitignore", ".gitattributes", "SOURCE_MANIFEST.json", ".recomp.json"}
 RUNTIME_FILES = {"Cargo.toml", "Cargo.lock", "build.rs", "LICENSE", "OPTIONS_HELP.txt",
                  "touchHLE_default_options.txt", "gamecontrollerdb.txt", "LICENSE.GameControllerDB.txt"}
 SOURCE_SUFFIXES = {".rs", ".c", ".cpp", ".h", ".toml"}
