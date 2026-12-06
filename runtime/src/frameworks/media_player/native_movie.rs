@@ -111,6 +111,7 @@ impl MovieAudio {
         if device.is_null() { return Err("Could not open movie audio output".into()); }
         let context = unsafe { al::alcCreateContext(device, null()) };
         if context.is_null() { unsafe { al::alcCloseDevice(device); } return Err("Could not create movie audio context".into()); }
+        crate::audio::openal::register_context(context);
         let mut audio = Self { device, context, source: 0, queued: VecDeque::new(), processed_samples: 0,
             rate, channels, started: false, paused: false };
         {
@@ -184,6 +185,7 @@ impl Drop for MovieAudio {
             if self.source != 0 { al::alSourceStop(self.source); al::alDeleteSources(1, &self.source); }
             for &(buffer, _) in &self.queued { al::alDeleteBuffers(1, &buffer); }
             al::alcMakeContextCurrent(if previous == self.context { null_mut() } else { previous });
+            crate::audio::openal::unregister_context(self.context);
             al::alcDestroyContext(self.context);
             al::alcCloseDevice(self.device);
         }

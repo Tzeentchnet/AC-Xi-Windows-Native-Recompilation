@@ -16,8 +16,8 @@
     "sha256": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
   },
   "README.md": {
-    "bytes": 4711,
-    "sha256": "eb2126a68a0cb4d8434f30ac4046a87e2af694be1ac220dd8baf3a146977e479"
+    "bytes": 4772,
+    "sha256": "711ddf15f0b488862fbed5976487aebb946c12666ebb5bfb15bf50407d89b3ea"
   },
   "THIRD_PARTY.md": {
     "bytes": 3235,
@@ -140,8 +140,8 @@
     "sha256": "af4402840c08437f379f09bfc0dc8896f0fdcbdb82bcad034b8f3d43faafae4b"
   },
   "runtime/src/audio/openal.rs": {
-    "bytes": 10652,
-    "sha256": "378623dd60869cb5b535921328fe0d07694c4350eba96b48fc9a3c23363696dd"
+    "bytes": 14189,
+    "sha256": "b6eec4464b96338c200c500ca28337a17d4da766512d6a26aebb2224f19532da"
   },
   "runtime/src/audio/openal_soft_wrapper/Cargo.toml": {
     "bytes": 502,
@@ -152,8 +152,8 @@
     "sha256": "2dd289d71847e5ec9d4ee5f5b668f203b495b58dd6ee1515cfc1813686da981a"
   },
   "runtime/src/audio/openal_soft_wrapper/lib.rs": {
-    "bytes": 8238,
-    "sha256": "7d9e168504abdf576bb95bdc1513bdab5c422a5ff22c62bbec98454b55ab0275"
+    "bytes": 8278,
+    "sha256": "8b0e01a439a5c4547f68b742c713a0279321c08052f2746f11ec41b55bfd0237"
   },
   "runtime/src/audio/symphonia_formats.rs": {
     "bytes": 4768,
@@ -200,8 +200,8 @@
     "sha256": "19b7c26eaf029c9c47b003a045af7b8a2c19959c46a46b2a7f4d2024b38f59cd"
   },
   "runtime/src/desktop.rs": {
-    "bytes": 27734,
-    "sha256": "3e42da04fd41fc90c0a562dae549c842df769420d79a35fbb1194379edb16ce1"
+    "bytes": 29489,
+    "sha256": "1fb12d043ced48379afb3fb523d730135036c3668128d812a4d31927040af1ab"
   },
   "runtime/src/dyld.rs": {
     "bytes": 34731,
@@ -700,16 +700,16 @@
     "sha256": "cfbffaa0497ffea4ca6a05beb78bc4a3267dce6b33ad62b782185201d2479f26"
   },
   "runtime/src/frameworks/media_player/native_movie.rs": {
-    "bytes": 11724,
-    "sha256": "a252decbb3b5f6696573954585f9e25b6957e7a5919ea5ba70f810ab9e627423"
+    "bytes": 11849,
+    "sha256": "bcdbd68e93e4d0d15350fe7075111e42b017c17a209e03ba35bebfcb2ad48e78"
   },
   "runtime/src/frameworks/message_ui.rs": {
     "bytes": 715,
     "sha256": "1f84e1283b7209b92f78234288f9a9e0f8474ae12d79f49c56195ce9fabf2673"
   },
   "runtime/src/frameworks/openal.rs": {
-    "bytes": 37248,
-    "sha256": "c9b8b7a92f9e0a7387998b105f6cb160e66908771b1b0ea3d6d3912b82799fc0"
+    "bytes": 37837,
+    "sha256": "d260355d4940270d89db64c1b5d6e8ff0c0c2cb731e13ad719c25d7b15482412"
   },
   "runtime/src/frameworks/opengles.rs": {
     "bytes": 2025,

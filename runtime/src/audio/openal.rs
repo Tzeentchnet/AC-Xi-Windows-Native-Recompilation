@@ -17,6 +17,82 @@ pub use al_sys::{alcCloseDevice, alcGetError, alcGetString, alcOpenDevice};
 
 use al_types::*;
 
+// ACXi port addition, 2026-12-05: the F4 game volume.
+//
+// Every OpenAL context the runtime creates (Audio Toolbox, the game's own
+// OpenAL contexts and the movie soundtrack) is registered here. Its listener
+// gain is the gain the game asked for (1.0 unless it set AL_GAIN) times the
+// master volume, so the game still reads back its own value. OpenAL is only
+// used from the emulator thread, so switching the current context briefly to
+// apply a change is safe.
+static MASTER_GAIN_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+static CONTEXT_GAINS: std::sync::Mutex<Vec<(usize, ALfloat)>> = std::sync::Mutex::new(Vec::new());
+
+/// The listener gain for a volume setting from 0.0 to 1.0. Squared, so the
+/// steps sound roughly even: 50% is about -12 dB.
+pub fn volume_to_gain(volume: f32) -> ALfloat {
+    let volume = if volume.is_finite() { volume.clamp(0.0, 1.0) } else { 1.0 };
+    volume * volume
+}
+fn master_gain() -> ALfloat {
+    f32::from_bits(MASTER_GAIN_BITS.load(std::sync::atomic::Ordering::Relaxed))
+}
+unsafe fn apply_listener_gain(context: *mut ALCcontext, gain: ALfloat) {
+    let previous = al_sys::alcGetCurrentContext();
+    if previous != context && al_sys::alcMakeContextCurrent(context) != ALC_TRUE {
+        return;
+    }
+    al_sys::alListenerf(AL_GAIN, gain);
+    if previous != context {
+        al_sys::alcMakeContextCurrent(previous);
+    }
+}
+/// Sets the game volume (0.0 to 1.0) on every registered context.
+pub fn set_master_volume(volume: f32) {
+    let gain = volume_to_gain(volume);
+    let old = MASTER_GAIN_BITS.swap(gain.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    if old == gain.to_bits() {
+        return;
+    }
+    for &(context, app_gain) in CONTEXT_GAINS.lock().unwrap().iter() {
+        unsafe { apply_listener_gain(context as *mut ALCcontext, app_gain * gain) };
+    }
+}
+/// Starts applying the game volume to a new context.
+pub fn register_context(context: *mut ALCcontext) {
+    // Load the saved settings first, so a context created before anything
+    // else read them still starts at the saved volume.
+    set_master_volume(crate::desktop::config().game_volume);
+    CONTEXT_GAINS.lock().unwrap().push((context as usize, 1.0));
+    unsafe { apply_listener_gain(context, master_gain()) };
+}
+/// Call before destroying a registered context.
+pub fn unregister_context(context: *mut ALCcontext) {
+    CONTEXT_GAINS.lock().unwrap().retain(|&(c, _)| c != context as usize);
+}
+/// The game set AL_GAIN on the listener of the current context.
+pub fn set_app_listener_gain(gain: ALfloat) {
+    // Invalid values go through unchanged, so OpenAL reports its usual error.
+    if !(gain.is_finite() && gain >= 0.0) {
+        unsafe { al_sys::alListenerf(AL_GAIN, gain) };
+        return;
+    }
+    let context = unsafe { al_sys::alcGetCurrentContext() };
+    let mut contexts = CONTEXT_GAINS.lock().unwrap();
+    match contexts.iter_mut().find(|(c, _)| *c == context as usize) {
+        Some(entry) => {
+            entry.1 = gain;
+            unsafe { al_sys::alListenerf(AL_GAIN, gain * master_gain()) };
+        }
+        None => unsafe { al_sys::alListenerf(AL_GAIN, gain) },
+    }
+}
+/// The listener gain the game last set on the current context.
+pub fn app_listener_gain() -> Option<ALfloat> {
+    let context = unsafe { al_sys::alcGetCurrentContext() } as usize;
+    CONTEXT_GAINS.lock().unwrap().iter().find(|(c, _)| *c == context).map(|&(_, gain)| gain)
+}
+
 static OPENALMANAGER_INSTANCE_EXISTS: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 pub struct OpenALManager {}
@@ -66,6 +142,7 @@ impl OpenALContext {
             device,
             context
         );
+        register_context(context);
         Ok(Self { context, device })
     }
 
@@ -103,6 +180,7 @@ impl OpenALContext {
 
 impl Drop for OpenALContext {
     fn drop(&mut self) {
+        unregister_context(self.context);
         unsafe { al_sys::alcDestroyContext(self.context) };
     }
 }

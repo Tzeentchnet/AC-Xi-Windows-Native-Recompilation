@@ -8,22 +8,23 @@ use std::time::{Duration, Instant};
 
 pub const SIZES: [(u32,u32);5] = [(480,320),(960,640),(1280,720),(1920,1080),(2560,1440)];
 const SETTINGS_FILE: &str = "acxi-settings.ini";
-const SETTINGS_ROWS: usize = 16;
+const SETTINGS_ROWS: usize = 17;
 const ROW_TOP: usize = 105;
-const ROW_HEIGHT: usize = 23;
-const SAVE_ROW: usize = 14;
+const ROW_HEIGHT: usize = 22;
+const SAVE_ROW: usize = 15;
 // 1% per step, 0%..=25%. The game's own tilt conversion has no deadzone and
 // reaches full input at 10-25 degrees, so small stick movements matter.
 const DEADZONE_STEPS: i32 = 100;
 const DEADZONE_MAX: i32 = 25;
 const VIBRATION_STEPS: i32 = 20; // 5% per step, 0.0..=1.0; default 0.65 is on the grid
+const VOLUME_STEPS: i32 = 20; // 5% per step, 0.0..=1.0
 const ANISOTROPY_LEVELS: [u32;5] = [1,2,4,8,16];
 // Store the pair together so readers never see a partially updated setting.
 // This is separate from State: overlay() already holds the settings mutex.
 static ACTIVE_GRAPHICS: AtomicU64 = AtomicU64::new((2u64 << 32) | 4);
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Config { pub resolution: usize, pub render_scale: u32, pub anisotropy: u32, pub hd_assets: bool, pub fullscreen: bool, pub touch_buttons: bool, pub invert_pitch: bool, pub deadzone: f32, pub performance_overlay: bool, pub modern_controls: bool, pub mouse_flight: bool, pub mouse_sensitivity: f32, pub controller_vibration: f32, pub auto_save: bool }
-impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:2,anisotropy:4,hd_assets:false,fullscreen:false,touch_buttons:false,invert_pitch:false,deadzone:0.05,performance_overlay:false,modern_controls:true,mouse_flight:true,mouse_sensitivity:1.0,controller_vibration:0.65,auto_save:false } } }
+pub struct Config { pub resolution: usize, pub render_scale: u32, pub anisotropy: u32, pub hd_assets: bool, pub fullscreen: bool, pub touch_buttons: bool, pub invert_pitch: bool, pub deadzone: f32, pub performance_overlay: bool, pub modern_controls: bool, pub mouse_flight: bool, pub mouse_sensitivity: f32, pub controller_vibration: f32, pub game_volume: f32, pub auto_save: bool }
+impl Default for Config { fn default()->Self { Self { resolution:1,render_scale:2,anisotropy:4,hd_assets:false,fullscreen:false,touch_buttons:false,invert_pitch:false,deadzone:0.05,performance_overlay:false,modern_controls:true,mouse_flight:true,mouse_sensitivity:1.0,controller_vibration:0.65,game_volume:1.0,auto_save:false } } }
 impl Config {
     fn from_settings(text:&str)->Self {
         let mut config=Self::default();
@@ -35,6 +36,7 @@ impl Config {
             "modern_controls"=>config.modern_controls=v.trim()!="false",
             "mouse_flight"=>config.mouse_flight=v.trim()!="false",
             "auto_save"=>config.auto_save=v.trim()=="true",
+            "game_volume"=>if let Ok(n)=v.trim().parse::<f32>() {if n.is_finite(){config.game_volume=n.clamp(0.0,1.0);}},
             "controller_vibration"=>if let Ok(n)=v.trim().parse::<f32>() {if n.is_finite(){config.controller_vibration=n.clamp(0.0,1.0);}},
             "mouse_sensitivity"=>if let Ok(n)=v.trim().parse::<f32>() {if n.is_finite(){config.mouse_sensitivity=n.clamp(0.25,3.0);}},
             "performance_overlay"=>config.performance_overlay=v.trim()=="true", "fullscreen"=>config.fullscreen=v.trim()=="true", "touch_buttons"=>config.touch_buttons=v.trim()=="true", "invert_pitch"=>config.invert_pitch=v.trim()=="true",
@@ -42,7 +44,7 @@ impl Config {
         config
     }
     fn settings_text(self)->String {
-        format!("resolution={}\nrender_scale={}\nanisotropy={}\nhd_assets={}\nfullscreen={}\ntouch_buttons={}\ninvert_pitch={}\ndeadzone={}\nperformance_overlay={}\nmodern_controls={}\nmouse_flight={}\nmouse_sensitivity={}\ncontroller_vibration={}\nauto_save={}\n",self.resolution,self.render_scale,self.anisotropy,self.hd_assets,self.fullscreen,self.touch_buttons,self.invert_pitch,self.deadzone,self.performance_overlay,self.modern_controls,self.mouse_flight,self.mouse_sensitivity,self.controller_vibration,self.auto_save)
+        format!("resolution={}\nrender_scale={}\nanisotropy={}\nhd_assets={}\nfullscreen={}\ntouch_buttons={}\ninvert_pitch={}\ndeadzone={}\nperformance_overlay={}\nmodern_controls={}\nmouse_flight={}\nmouse_sensitivity={}\ncontroller_vibration={}\ngame_volume={}\nauto_save={}\n",self.resolution,self.render_scale,self.anisotropy,self.hd_assets,self.fullscreen,self.touch_buttons,self.invert_pitch,self.deadzone,self.performance_overlay,self.modern_controls,self.mouse_flight,self.mouse_sensitivity,self.controller_vibration,self.game_volume,self.auto_save)
     }
 }
 struct State { config:Config, menu:bool, row:usize, raster:Option<Arc<Vec<u8>>>, table:Vec<[i32;5]>, table_id:u64, selected:usize, navigation:bool, hangar:bool, modal:bool, close_with_back:bool, table_seen:Option<Instant>, flight_seen:Option<Instant>, message:String }
@@ -120,9 +122,10 @@ fn change(s:&mut State,delta:i32) {
         10=>s.config.mouse_sensitivity=(s.config.mouse_sensitivity+delta as f32*0.25).clamp(0.25,3.0),
         11=>s.config.deadzone=step(s.config.deadzone,delta,DEADZONE_STEPS,DEADZONE_MAX),
         12=>s.config.controller_vibration=step(s.config.controller_vibration,delta,VIBRATION_STEPS,VIBRATION_STEPS),
-        13=>s.config.auto_save=!s.config.auto_save,
+        13=>{s.config.game_volume=step(s.config.game_volume,delta,VOLUME_STEPS,VOLUME_STEPS);crate::audio::openal::set_master_volume(s.config.game_volume);}
+        14=>s.config.auto_save=!s.config.auto_save,
         SAVE_ROW=>save_settings(s),
-        15=>s.menu=false,_=>{}
+        16=>s.menu=false,_=>{}
     }
     if s.config!=before {
         if should_auto_save(before,s.config) {save_settings(s);}else{s.message="Unsaved changes. Choose Save settings.".into();}
@@ -250,6 +253,7 @@ pub fn overlay()->Option<Arc<Vec<u8>>> {
             ("Mouse sensitivity",format!("{:.2}x",c.mouse_sensitivity)),
             ("Controller stick deadzone",format!("{:.0}%",c.deadzone*100.0)),
             ("Controller vibration",if c.controller_vibration==0.0{"Off".into()}else{format!("{:.0}%",c.controller_vibration*100.0)}),
+            ("Game volume",if c.game_volume==0.0{"Muted".into()}else{format!("{:.0}%",c.game_volume*100.0)}),
             ("Auto-save settings",on(c.auto_save).into()),
             ("Save settings",String::new()),("Return to game",String::new())
         ];
@@ -305,7 +309,7 @@ mod tests {
         let path=test_settings_path("roundtrip");
         write_settings(&path,Config::default()).unwrap();
         for on in [true,false] {
-            let c=Config{resolution:4,render_scale:4,anisotropy:16,hd_assets:on,fullscreen:on,touch_buttons:on,invert_pitch:on,deadzone:0.23,performance_overlay:on,modern_controls:on,mouse_flight:on,mouse_sensitivity:2.75,controller_vibration:0.4,auto_save:on};
+            let c=Config{resolution:4,render_scale:4,anisotropy:16,hd_assets:on,fullscreen:on,touch_buttons:on,invert_pitch:on,deadzone:0.23,performance_overlay:on,modern_controls:on,mouse_flight:on,mouse_sensitivity:2.75,controller_vibration:0.4,game_volume:0.55,auto_save:on};
             write_settings(&path,c).unwrap();
             assert_eq!(Config::from_settings(&std::fs::read_to_string(&path).unwrap()),c);
         }
@@ -369,6 +373,30 @@ mod tests {
     }
 
     #[test]
+    fn game_volume_steps_within_bounds_and_round_trips() {
+        assert_eq!(Config::default().game_volume,1.0);
+        assert_eq!(Config::from_settings("game_volume=7").game_volume,1.0);
+        assert_eq!(Config::from_settings("game_volume=-1").game_volume,0.0);
+        for value in ["NaN","inf","-inf","invalid"] {
+            assert_eq!(Config::from_settings(&format!("game_volume={value}")).game_volume,1.0);
+        }
+        assert_eq!(step(1.0,1,VOLUME_STEPS,VOLUME_STEPS),1.0);
+        assert_eq!(step(0.0,-1,VOLUME_STEPS,VOLUME_STEPS),0.0);
+        let mut volume=0.0;
+        for _ in 0..VOLUME_STEPS {
+            volume=step(volume,1,VOLUME_STEPS,VOLUME_STEPS);
+            let c=Config{game_volume:volume,..Config::default()};
+            assert_eq!(Config::from_settings(&c.settings_text()),c);
+            assert!(!c.settings_text().contains("0000"));
+        }
+        assert_eq!(volume,1.0);
+        assert_eq!(crate::audio::openal::volume_to_gain(1.0),1.0);
+        assert_eq!(crate::audio::openal::volume_to_gain(0.5),0.25);
+        assert_eq!(crate::audio::openal::volume_to_gain(0.0),0.0);
+        assert_eq!(crate::audio::openal::volume_to_gain(f32::NAN),1.0);
+    }
+
+    #[test]
     fn settings_rows_fit_above_the_help_text() {
         assert!(ROW_TOP+SETTINGS_ROWS*ROW_HEIGHT<=480);
     }
@@ -395,7 +423,7 @@ mod tests {
     #[test]
     fn every_graphics_choice_round_trips_with_other_preferences() {
         for render_scale in 1..=4 {for anisotropy in ANISOTROPY_LEVELS {
-            let c=Config {render_scale,anisotropy,hd_assets:false,resolution:4,fullscreen:true,touch_buttons:false,invert_pitch:true,deadzone:0.07,performance_overlay:true,modern_controls:false,mouse_flight:false,mouse_sensitivity:1.75,controller_vibration:0.35,auto_save:true};
+            let c=Config {render_scale,anisotropy,hd_assets:false,resolution:4,fullscreen:true,touch_buttons:false,invert_pitch:true,deadzone:0.07,performance_overlay:true,modern_controls:false,mouse_flight:false,mouse_sensitivity:1.75,controller_vibration:0.35,game_volume:0.0,auto_save:true};
             assert_eq!(Config::from_settings(&c.settings_text()),c);
         }}
     }

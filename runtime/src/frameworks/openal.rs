@@ -523,12 +523,21 @@ fn alGetString(env: &mut Environment, param: ALenum) -> ConstPtr<u8> {
 
 fn alListenerf(env: &mut Environment, param: ALenum, value: ALfloat) {
     try_get_context!(env, context);
+    // The F4 game volume scales the listener gain; see audio::openal.
+    if param == al::AL_GAIN {
+        al::set_app_listener_gain(value);
+        return;
+    }
     unsafe { context.Listenerf(param, value) };
 }
 fn alListenerfv(env: &mut Environment, param: ALenum, values: ConstPtr<ALfloat>) {
     // we assume that at least 1 parameter should be passed
     let values = env.mem.ptr_at(values, 1);
     try_get_context!(env, context);
+    if param == al::AL_GAIN {
+        al::set_app_listener_gain(unsafe { *values });
+        return;
+    }
     unsafe { context.Listenerfv(param, values) };
 }
 fn alListener3f(
@@ -559,6 +568,12 @@ fn alListeneriv(env: &mut Environment, param: ALenum, values: ConstPtr<ALint>) {
 fn alGetListenerf(env: &mut Environment, param: ALenum, value: MutPtr<ALfloat>) {
     let value = env.mem.ptr_at_mut(value, 1);
     try_get_context!(env, context);
+    if param == al::AL_GAIN {
+        if let Some(gain) = al::app_listener_gain() {
+            unsafe { *value = gain };
+            return;
+        }
+    }
     unsafe { context.GetListenerf(param, value) };
 }
 fn alGetListener3f(
@@ -579,6 +594,12 @@ fn alGetListener3f(
 fn alGetListenerfv(env: &mut Environment, param: ALenum, values: MutPtr<ALfloat>) {
     let values = env.mem.ptr_at_mut(values, 3); // upper bound
     try_get_context!(env, context);
+    if param == al::AL_GAIN {
+        if let Some(gain) = al::app_listener_gain() {
+            unsafe { *values = gain };
+            return;
+        }
+    }
     unsafe { context.GetListenerfv(param, values) };
 }
 fn alGetListeneri(env: &mut Environment, param: ALenum, value: MutPtr<ALint>) {
