@@ -21,7 +21,7 @@
   },
   "THIRD_PARTY.md": {
     "bytes": 3009,
-    "sha256": "bd0a3e6166be6be97ac605ecd8274adc5bdc1397cd356ffc8cea4707bdd9ec3c"
+    "sha256": "aa603f7cadf247f3e658f06dfb48f05c699afbc6a7e78df7fc3827d38b3fb7ca"
   },
   "build.ps1": {
     "bytes": 5196,
@@ -33,11 +33,11 @@
   },
   "dependencies/provenance.json": {
     "bytes": 3590,
-    "sha256": "9b2e7088f49c6bc4ab802ccb2268be157087b8c6d5fc0e019b233624c58fb46a"
+    "sha256": "38d6cd5150cd40bceffa708c504e028f91b48613b798f627d054b254b98ac9b8"
   },
   "dependencies/vendor-files.json": {
     "bytes": 261934,
-    "sha256": "def36be962afad19b80b8f8fad5042a7d93fa791038500b8fafcc9d65226d02c"
+    "sha256": "4096476d3b793252420721b03e51ed11b3de9364a441f22e2ba2827063b97abf"
   },
   "docs/BUILDING.md": {
     "bytes": 5350,
@@ -9884,12 +9884,12 @@
     "sha256": "fbb7a02dc61188bc04c357ae087ed61fb4361044a994304924653c01ebd7cc27"
   },
   "runtime/vendor/stb/LICENSE": {
-    "bytes": 2547,
-    "sha256": "11dd149dbc50748419a22fcec275b5bcfb4c2d86d9fba8802e5c4ffd40c94609"
+    "bytes": 2626,
+    "sha256": "4ea3a01aed9331a4d47ee54611bce425a5ec31c4de5579d769ea8ee0072d23f0"
   },
   "runtime/vendor/stb/stb_image.h": {
-    "bytes": 293765,
-    "sha256": "e7b8b741ec57e38ec8adad7034c12d4bb55c8d1224a0c58dd00694bd5d924f56"
+    "bytes": 286254,
+    "sha256": "c9ca7b365128798996e445e38b0e5d82d54f4eb58e6dbaf9f1d038aab53cbeee"
   },
   "tools/aot/blocktest.c": {
     "bytes": 6333,

@@ -10,7 +10,7 @@ that content are outside this source release.
 | touchHLE | Adapted runtime source | Commit `ca1de89c578e79746f33c1332e28efd106c334ba`; `runtime/LICENSE`, source headers and `docs/UPSTREAM_README.md` |
 | SDL2 | Vendored source | Commit `07d0f51fa292895443f563f0cbde4cb3802d87fa`; `runtime/vendor/SDL/LICENSE.txt` |
 | OpenAL Soft | Vendored source | Commit `23c8a35505fe6ab7a5c87754911a133b23ac75cf`; `runtime/vendor/openal-soft/COPYING` and source notices |
-| stb_image | Header and license | Commit `9f1776a36d2a3d63c52f705c3a84b372cfed4340`; `runtime/vendor/stb/LICENSE` |
+| stb_image | Header and license | Commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799`; `runtime/vendor/stb/LICENSE` |
 | PVRTDecompress | Upstream decompressor source | `runtime/vendor/PVRTDecompress/README.md` and `LICENSE.md` |
 | Berkeley SoftFloat 3e | Required source and ARM-VFPv2 specialization | Commit `497c81c1f5016dc6ef5b3219ece2f3c261d4d8f1`; `runtime/vendor/softfloat/UPSTREAM.txt`, `COPYING.txt` and individual source headers |
 | ARM support dylibs | Upstream touchHLE dependency binaries and notices | `runtime/touchHLE_dylibs/README.md` identifies original sources, build origins and per-library license files |

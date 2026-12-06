@@ -2117,6 +2117,6 @@
   "runtime/vendor/softfloat/source/softfloat_state.c": "245e85655da222174390eab9687be7b32c1704d312934bbaadd81b1a4329a5f2",
   "runtime/vendor/softfloat/source/ui32_to_f32.c": "72bb8fe425d11ac1502a313b907013990a5088d692a175b0287881d7a209a0b8",
   "runtime/vendor/softfloat/source/ui32_to_f64.c": "fbb7a02dc61188bc04c357ae087ed61fb4361044a994304924653c01ebd7cc27",
-  "runtime/vendor/stb/LICENSE": "11dd149dbc50748419a22fcec275b5bcfb4c2d86d9fba8802e5c4ffd40c94609",
-  "runtime/vendor/stb/stb_image.h": "e7b8b741ec57e38ec8adad7034c12d4bb55c8d1224a0c58dd00694bd5d924f56"
+  "runtime/vendor/stb/LICENSE": "4ea3a01aed9331a4d47ee54611bce425a5ec31c4de5579d769ea8ee0072d23f0",
+  "runtime/vendor/stb/stb_image.h": "c9ca7b365128798996e445e38b0e5d82d54f4eb58e6dbaf9f1d038aab53cbeee"
 }

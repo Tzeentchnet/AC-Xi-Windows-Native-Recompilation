@@ -6,7 +6,7 @@
   "vendored_commits": {
     "SDL": "07d0f51fa292895443f563f0cbde4cb3802d87fa",
     "openal-soft": "23c8a35505fe6ab7a5c87754911a133b23ac75cf",
-    "stb": "9f1776a36d2a3d63c52f705c3a84b372cfed4340",
+    "stb": "6b5799bae8a1fe3792691ef4b72ae26434c3e799",
     "softfloat": "497c81c1f5016dc6ef5b3219ece2f3c261d4d8f1"
   },
   "modified_runtime_files": [
