@@ -147,6 +147,18 @@ just outside the deadzone silenced the mouse on that axis.
 Not covered: Bluetooth and other controllers, plugging a controller in for
 the first time during a session, and mouse flight after the fix.
 
+## Game volume and control remapping — 6 December 2026
+
+The F4 "Game volume" row and the `[bindings]` section of `acxi-settings.ini`
+were checked by automated tests only. The public-only build passes 81 runtime
+tests, including new ones for the volume bounds and save round trip, and for
+binding parsing, defaults, unbinding, inputs bound to several actions, fixed
+menu keys and keeping the section when F4 saves. GitHub Actions runs the same
+build on every push.
+
+Not covered: neither change has been tried in game. Nobody has listened to the
+volume steps, and no remapped layout has been flown.
+
 ## Distribution boundary
 
 This report was initially published with the documentation-only repository.

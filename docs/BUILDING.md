@@ -85,7 +85,7 @@ build together, and it runs the runtime tests. Output goes to
 normal build. Port hooks are not applied, because they patch game pages.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs this build, the runtime tests,
-`tools/aot/difftest.py` and `tools/aot/blocktest.py` on the public dylibs, and
+`tools/aot/difftest.py`, `tools/aot/vfptest.py` and `tools/aot/blocktest.py` on the public dylibs, and
 `tools/audit_release.py` on every push. The audit job fails if `SOURCE_MANIFEST.json` is out of date.
 
 ## Graphics dependency and private playable install
