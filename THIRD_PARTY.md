@@ -9,7 +9,7 @@ that content are outside this source release.
 | --- | --- | --- |
 | touchHLE | Adapted runtime source | Commit `ca1de89c578e79746f33c1332e28efd106c334ba`; `runtime/LICENSE`, source headers and `docs/UPSTREAM_README.md` |
 | SDL2 | 2.32.10, built from the `sdl2-sys` 0.39.0 crate; headers vendored | Commit `5d249570393f7a37e037abf22cd6012a4cc56a71` (`release-2.32.10`); `runtime/vendor/SDL/LICENSE.txt` |
-| OpenAL Soft | Vendored source | Commit `23c8a35505fe6ab7a5c87754911a133b23ac75cf`; `runtime/vendor/openal-soft/COPYING` and source notices |
+| OpenAL Soft | Vendored source, 1.25.2 plus one upstream fix (see `vendored_backports` in `dependencies/provenance.json`) | Commit `b2c48f7718ef3fcf67921a8b6534c4914e328970` (`1.25.2`); `runtime/vendor/openal-soft/COPYING`, `LICENSE-pffft`, `gsl/LICENSE`, `fmt-11.2.0/LICENSE` and source notices |
 | stb_image | Header and license | Commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799`; `runtime/vendor/stb/LICENSE` |
 | PVRTDecompress | Upstream decompressor source | `runtime/vendor/PVRTDecompress/README.md` and `LICENSE.md` |
 | Berkeley SoftFloat 3e | Required source and ARM-VFPv2 specialization | Commit `497c81c1f5016dc6ef5b3219ece2f3c261d4d8f1`; `runtime/vendor/softfloat/UPSTREAM.txt`, `COPYING.txt` and individual source headers |

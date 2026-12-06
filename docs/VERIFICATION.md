@@ -85,6 +85,33 @@ accepted 583 extra controller mappings (586 before).
 Not covered: no physical controller was connected, so rumble, reconnects and
 USB/Bluetooth pads on SDL 2.32 are untested. Flight was not reached.
 
+## OpenAL Soft update to 1.25.2 — 5 December 2026
+
+OpenAL Soft moved from `23c8a35` (January 2023, 1.23 development) to the
+1.25.2 release. Neither 1.25.2 nor 1.24.3 builds unchanged with LLVM-MinGW
+20261020 (clang 23.1.4): its libc++ rejects 1.25.2's use of the address of
+`unique_ptr::operator*`, and 1.24.3's bundled fmt calls `malloc` without
+including `<cstdlib>`. The vendored tree is therefore the 1.25.2 export plus
+upstream commit `7f9c6de`, which replaces that use. A standalone build of
+1.25.2 had this one error only. `dependencies/provenance.json` records the
+backport.
+
+The public-only and full game builds each passed the 71 runtime tests, and the
+EXE contains 1.25.2. The update was built into an existing target folder whose
+CMake cache came from the old version, as a restored CI cache would be. The
+wrapper's build script now reruns when the vendored tree changes; before, it
+would have linked the old library without an error.
+
+Audio was checked by sampling the game's Windows audio session peak meter
+every 250 ms for 45 s from launch, against the previous SDL 2.32 build with
+the old OpenAL Soft. Both were silent for the first 20 s, then audible in the
+same 5 s window, with 89 audible samples each and peaks of 0.95 and 0.85. The
+two logs were identical apart from the version line, and both runs exited
+with code 0.
+
+Not covered: nobody has listened to the result, and flight (3D positioned
+sound, many sources at once) was not reached.
+
 ## Distribution boundary
 
 This report was initially published with the documentation-only repository.

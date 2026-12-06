@@ -4,139 +4,111 @@
 #include "AL/al.h"
 #include "AL/efx.h"
 
-#include "alc/effects/base.h"
+#include "alnumeric.h"
 #include "effects.h"
 
-#ifdef ALSOFT_EAX
+#if ALSOFT_EAX
+#include "al/eax/effect.h"
 #include "al/eax/exception.h"
 #endif // ALSOFT_EAX
 
+#if HAVE_CXXMODULES
+import alc.context;
+#else
+#include "alc/context.hpp"
+#endif
+
 
 namespace {
 
-void Null_setParami(EffectProps* /*props*/, ALenum param, int /*val*/)
+consteval auto genDefaultProps() noexcept -> EffectProps
 {
-    switch(param)
-    {
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid null effect integer property 0x%04x",
-            param};
-    }
-}
-void Null_setParamiv(EffectProps *props, ALenum param, const int *vals)
-{
-    switch(param)
-    {
-    default:
-        Null_setParami(props, param, vals[0]);
-    }
-}
-void Null_setParamf(EffectProps* /*props*/, ALenum param, float /*val*/)
-{
-    switch(param)
-    {
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid null effect float property 0x%04x",
-            param};
-    }
-}
-void Null_setParamfv(EffectProps *props, ALenum param, const float *vals)
-{
-    switch(param)
-    {
-    default:
-        Null_setParamf(props, param, vals[0]);
-    }
-}
-
-void Null_getParami(const EffectProps* /*props*/, ALenum param, int* /*val*/)
-{
-    switch(param)
-    {
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid null effect integer property 0x%04x",
-            param};
-    }
-}
-void Null_getParamiv(const EffectProps *props, ALenum param, int *vals)
-{
-    switch(param)
-    {
-    default:
-        Null_getParami(props, param, vals);
-    }
-}
-void Null_getParamf(const EffectProps* /*props*/, ALenum param, float* /*val*/)
-{
-    switch(param)
-    {
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid null effect float property 0x%04x",
-            param};
-    }
-}
-void Null_getParamfv(const EffectProps *props, ALenum param, float *vals)
-{
-    switch(param)
-    {
-    default:
-        Null_getParamf(props, param, vals);
-    }
-}
-
-EffectProps genDefaultProps() noexcept
-{
-    EffectProps props{};
-    return props;
+    return std::monostate{};
 }
 
 } // namespace
 
-DEFINE_ALEFFECT_VTABLE(Null);
+constinit const EffectProps NullEffectProps(genDefaultProps());
 
-const EffectProps NullEffectProps{genDefaultProps()};
+void NullEffectHandler::SetParami(al::Context *context, std::monostate& /*props*/, ALenum param, int /*val*/)
+{
+    context->throw_error(AL_INVALID_ENUM, "Invalid null effect integer property {:#04x}",
+        as_unsigned(param));
+}
+void NullEffectHandler::SetParamiv(al::Context *context, std::monostate &props, ALenum param, const int *vals)
+{
+    SetParami(context, props, param, *vals);
+}
+void NullEffectHandler::SetParamf(al::Context *context, std::monostate& /*props*/, ALenum param, float /*val*/)
+{
+    context->throw_error(AL_INVALID_ENUM, "Invalid null effect float property {:#04x}",
+        as_unsigned(param));
+}
+void NullEffectHandler::SetParamfv(al::Context *context, std::monostate &props, ALenum param, const float *vals)
+{
+    SetParamf(context, props, param, *vals);
+}
+
+void NullEffectHandler::GetParami(al::Context *context, const std::monostate& /*props*/, ALenum param, int* /*val*/)
+{
+    context->throw_error(AL_INVALID_ENUM, "Invalid null effect integer property {:#04x}",
+        as_unsigned(param));
+}
+void NullEffectHandler::GetParamiv(al::Context *context, const std::monostate &props, ALenum param, int *vals)
+{
+    GetParami(context, props, param, vals);
+}
+void NullEffectHandler::GetParamf(al::Context *context, const std::monostate& /*props*/, ALenum param, float* /*val*/)
+{
+    context->throw_error(AL_INVALID_ENUM, "Invalid null effect float property {:#04x}",
+        as_unsigned(param));
+}
+void NullEffectHandler::GetParamfv(al::Context *context, const std::monostate &props, ALenum param, float *vals)
+{
+    GetParamf(context, props, param, vals);
+}
 
 
-#ifdef ALSOFT_EAX
+#if ALSOFT_EAX
 namespace {
 
-class EaxNullEffect final : public EaxEffect {
-public:
-    EaxNullEffect() noexcept;
+using NullCommitter = EaxCommitter<EaxNullCommitter>;
 
-    void dispatch(const EaxCall& call) override;
-    /*[[nodiscard]]*/ bool commit() override;
-}; // EaxNullEffect
+} // namespace
 
+template<> /* NOLINTNEXTLINE(clazy-copyable-polymorphic) Exceptions must be copyable. */
+struct NullCommitter::Exception final : EaxException {
+    explicit Exception(const std::string_view message) : EaxException{"EAX_NULL_EFFECT", message}
+    { }
+};
 
-class EaxNullEffectException : public EaxException
+template<> [[noreturn]]
+void NullCommitter::fail(const std::string_view message)
+{ throw Exception{message}; }
+
+auto EaxNullCommitter::commit(const std::monostate &props) const -> bool
 {
-public:
-    explicit EaxNullEffectException(const char* message)
-        : EaxException{"EAX_NULL_EFFECT", message}
-    {}
-}; // EaxNullEffectException
+    const bool ret{std::holds_alternative<std::monostate>(mEaxProps)};
+    mEaxProps = props;
+    mAlProps = std::monostate{};
+    return ret;
+}
 
-EaxNullEffect::EaxNullEffect() noexcept
-    : EaxEffect{AL_EFFECT_NULL}
-{}
+void EaxNullCommitter::SetDefaults(EaxEffectProps &props)
+{
+    props = std::monostate{};
+}
 
-void EaxNullEffect::dispatch(const EaxCall& call)
+void EaxNullCommitter::Get(const EaxCall &call, const std::monostate&)
 {
     if(call.get_property_id() != 0)
-        throw EaxNullEffectException{"Unsupported property id."};
+        fail_unknown_property_id();
 }
 
-bool EaxNullEffect::commit()
+void EaxNullCommitter::Set(const EaxCall &call, std::monostate&)
 {
-    return false;
-}
-
-} // namespace
-
-EaxEffectUPtr eax_create_eax_null_effect()
-{
-    return std::make_unique<EaxNullEffect>();
+    if(call.get_property_id() != 0)
+        fail_unknown_property_id();
 }
 
 #endif // ALSOFT_EAX

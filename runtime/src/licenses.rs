@@ -81,6 +81,23 @@ which is available under the terms of the GNU Library Public License version 2
 or any later version.
 ";
 
+// OpenAL Soft 1.25 compiles in its modified PFFFT and Microsoft's GSL headers,
+// which carry their own notices. Its bundled {fmt} needs none in object form.
+const OPENAL_SOFT_PFFFT_LICENSE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/vendor/openal-soft/LICENSE-pffft"
+));
+
+const OPENAL_SOFT_GSL_DESCRIPTION: &str = "
+OpenAL Soft includes the Guidelines Support Library (GSL), which is available
+under the following license:
+";
+
+const OPENAL_SOFT_GSL_LICENSE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/vendor/openal-soft/gsl/LICENSE"
+));
+
 const STB_IMAGE: &str = "
 touchHLE, and therefore this executable, incorporates the library stb_image,
 which is available either as Public Domain or under the terms of the MIT
@@ -189,6 +206,9 @@ fn print(out: &mut String, resources_are_external_files: bool) -> Result<(), std
     writeln!(out, "{SDL2_LICENSE}")?;
     divider(out)?;
     writeln!(out, "{OPENAL_SOFT}")?;
+    writeln!(out, "{}", OPENAL_SOFT_PFFFT_LICENSE.replace('\r', "").trim_end())?;
+    writeln!(out, "{OPENAL_SOFT_GSL_DESCRIPTION}")?;
+    writeln!(out, "{}", OPENAL_SOFT_GSL_LICENSE.replace('\r', "").trim_end())?;
     divider(out)?;
     writeln!(out, "{STB_IMAGE}")?;
     divider(out)?;

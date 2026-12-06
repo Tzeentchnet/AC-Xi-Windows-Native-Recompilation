@@ -6,9 +6,9 @@
 use std::env;
 use std::path::Path;
 
-/*fn rerun_if_changed(path: &Path) {
+fn rerun_if_changed(path: &Path) {
     println!("cargo:rerun-if-changed={}", path.to_str().unwrap());
-}*/
+}
 fn link_search(path: &Path) {
     println!("cargo:rustc-link-search=native={}", path.to_str().unwrap());
 }
@@ -75,6 +75,11 @@ fn main() {
     } else {
         "openal"
     });
-    // rerun-if-changed seems to not work if pointed to a directory :(
-    //rerun_if_changed(&workspace_root.join("vendor/openal-soft"));
+    // Cargo scans a directory recursively for changes. Without this, a new
+    // vendored OpenAL Soft would not rebuild an existing target folder, and
+    // the old library would be linked silently. Naming any path turns off
+    // Cargo's default scan of this package, so build.rs is listed too.
+    let package_root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    rerun_if_changed(&package_root.join("build.rs"));
+    rerun_if_changed(&package_root.join("../../../vendor/openal-soft"));
 }

@@ -1,22 +1,31 @@
 
 #include "config.h"
 
+#include <optional>
 #include <stdexcept>
 
 #include "AL/al.h"
 #include "AL/efx.h"
 
-#include "alc/effects/base.h"
-#include "aloptional.h"
-#include "core/logging.h"
+#include "alformat.hpp"
+#include "alnumeric.h"
 #include "effects.h"
 
-#ifdef ALSOFT_EAX
-#include <cassert>
-#include "alnumeric.h"
+#if ALSOFT_EAX
+#include "al/eax/effect.h"
 #include "al/eax/exception.h"
 #include "al/eax/utils.h"
 #endif // ALSOFT_EAX
+
+#if HAVE_CXXMODULES
+import alc.context;
+import gsl;
+import logging;
+#else
+#include "alc/context.hpp"
+#include "core/logging.h"
+#include "gsl/gsl"
+#endif
 
 
 namespace {
@@ -27,290 +36,240 @@ static_assert(FlangerMaxDelay >= AL_FLANGER_MAX_DELAY, "Flanger max delay too sm
 static_assert(AL_CHORUS_WAVEFORM_SINUSOID == AL_FLANGER_WAVEFORM_SINUSOID, "Chorus/Flanger waveform value mismatch");
 static_assert(AL_CHORUS_WAVEFORM_TRIANGLE == AL_FLANGER_WAVEFORM_TRIANGLE, "Chorus/Flanger waveform value mismatch");
 
-inline al::optional<ChorusWaveform> WaveformFromEnum(ALenum type)
+constexpr std::optional<ChorusWaveform> WaveformFromEnum(ALenum type) noexcept
 {
     switch(type)
     {
-    case AL_CHORUS_WAVEFORM_SINUSOID: return al::make_optional(ChorusWaveform::Sinusoid);
-    case AL_CHORUS_WAVEFORM_TRIANGLE: return al::make_optional(ChorusWaveform::Triangle);
+    case AL_CHORUS_WAVEFORM_SINUSOID: return ChorusWaveform::Sinusoid;
+    case AL_CHORUS_WAVEFORM_TRIANGLE: return ChorusWaveform::Triangle;
     }
-    return al::nullopt;
+    return std::nullopt;
 }
-inline ALenum EnumFromWaveform(ChorusWaveform type)
+constexpr ALenum EnumFromWaveform(ChorusWaveform type)
 {
     switch(type)
     {
     case ChorusWaveform::Sinusoid: return AL_CHORUS_WAVEFORM_SINUSOID;
     case ChorusWaveform::Triangle: return AL_CHORUS_WAVEFORM_TRIANGLE;
     }
-    throw std::runtime_error{"Invalid chorus waveform: "+std::to_string(static_cast<int>(type))};
+    throw std::runtime_error{al::format("Invalid chorus waveform: {}",
+        int{al::to_underlying(type)})};
 }
 
-void Chorus_setParami(EffectProps *props, ALenum param, int val)
+consteval auto genDefaultChorusProps() noexcept -> EffectProps
+{
+    return ChorusProps{
+        /* NOLINTNEXTLINE(bugprone-unchecked-optional-access) */
+        .Waveform = WaveformFromEnum(AL_CHORUS_DEFAULT_WAVEFORM).value(),
+        .Phase = AL_CHORUS_DEFAULT_PHASE,
+        .Rate = AL_CHORUS_DEFAULT_RATE,
+        .Depth = AL_CHORUS_DEFAULT_DEPTH,
+        .Feedback = AL_CHORUS_DEFAULT_FEEDBACK,
+        .Delay = AL_CHORUS_DEFAULT_DELAY};
+}
+
+consteval auto genDefaultFlangerProps() noexcept -> EffectProps
+{
+    return ChorusProps{
+        /* NOLINTNEXTLINE(bugprone-unchecked-optional-access) */
+        .Waveform = WaveformFromEnum(AL_FLANGER_DEFAULT_WAVEFORM).value(),
+        .Phase = AL_FLANGER_DEFAULT_PHASE,
+        .Rate = AL_FLANGER_DEFAULT_RATE,
+        .Depth = AL_FLANGER_DEFAULT_DEPTH,
+        .Feedback = AL_FLANGER_DEFAULT_FEEDBACK,
+        .Delay = AL_FLANGER_DEFAULT_DELAY};
+}
+
+} // namespace
+
+constinit const EffectProps ChorusEffectProps(genDefaultChorusProps());
+
+void ChorusEffectHandler::SetParami(al::Context *context, ChorusProps &props, ALenum param, int val)
 {
     switch(param)
     {
     case AL_CHORUS_WAVEFORM:
         if(auto formopt = WaveformFromEnum(val))
-            props->Chorus.Waveform = *formopt;
+            props.Waveform = *formopt;
         else
-            throw effect_exception{AL_INVALID_VALUE, "Invalid chorus waveform: 0x%04x", val};
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Invalid chorus waveform: {:#04x}",
+                as_unsigned(val));
+        return;
 
     case AL_CHORUS_PHASE:
         if(!(val >= AL_CHORUS_MIN_PHASE && val <= AL_CHORUS_MAX_PHASE))
-            throw effect_exception{AL_INVALID_VALUE, "Chorus phase out of range: %d", val};
-        props->Chorus.Phase = val;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid chorus integer property 0x%04x", param};
+            context->throw_error(AL_INVALID_VALUE, "Chorus phase out of range: {}", val);
+        props.Phase = val;
+        return;
     }
+
+    context->throw_error(AL_INVALID_ENUM, "Invalid chorus integer property {:#04x}",
+        as_unsigned(param));
 }
-void Chorus_setParamiv(EffectProps *props, ALenum param, const int *vals)
-{ Chorus_setParami(props, param, vals[0]); }
-void Chorus_setParamf(EffectProps *props, ALenum param, float val)
+void ChorusEffectHandler::SetParamiv(al::Context *context, ChorusProps &props, ALenum param, const int *vals)
+{ SetParami(context, props, param, *vals); }
+void ChorusEffectHandler::SetParamf(al::Context *context, ChorusProps &props, ALenum param, float val)
 {
     switch(param)
     {
     case AL_CHORUS_RATE:
         if(!(val >= AL_CHORUS_MIN_RATE && val <= AL_CHORUS_MAX_RATE))
-            throw effect_exception{AL_INVALID_VALUE, "Chorus rate out of range: %f", val};
-        props->Chorus.Rate = val;
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Chorus rate out of range: {}", val);
+        props.Rate = val;
+        return;
 
     case AL_CHORUS_DEPTH:
         if(!(val >= AL_CHORUS_MIN_DEPTH && val <= AL_CHORUS_MAX_DEPTH))
-            throw effect_exception{AL_INVALID_VALUE, "Chorus depth out of range: %f", val};
-        props->Chorus.Depth = val;
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Chorus depth out of range: {}", val);
+        props.Depth = val;
+        return;
 
     case AL_CHORUS_FEEDBACK:
         if(!(val >= AL_CHORUS_MIN_FEEDBACK && val <= AL_CHORUS_MAX_FEEDBACK))
-            throw effect_exception{AL_INVALID_VALUE, "Chorus feedback out of range: %f", val};
-        props->Chorus.Feedback = val;
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Chorus feedback out of range: {}", val);
+        props.Feedback = val;
+        return;
 
     case AL_CHORUS_DELAY:
         if(!(val >= AL_CHORUS_MIN_DELAY && val <= AL_CHORUS_MAX_DELAY))
-            throw effect_exception{AL_INVALID_VALUE, "Chorus delay out of range: %f", val};
-        props->Chorus.Delay = val;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid chorus float property 0x%04x", param};
+            context->throw_error(AL_INVALID_VALUE, "Chorus delay out of range: {}", val);
+        props.Delay = val;
+        return;
     }
-}
-void Chorus_setParamfv(EffectProps *props, ALenum param, const float *vals)
-{ Chorus_setParamf(props, param, vals[0]); }
 
-void Chorus_getParami(const EffectProps *props, ALenum param, int *val)
+    context->throw_error(AL_INVALID_ENUM, "Invalid chorus float property {:#04x}",
+        as_unsigned(param));
+}
+void ChorusEffectHandler::SetParamfv(al::Context *context, ChorusProps &props, ALenum param, const float *vals)
+{ SetParamf(context, props, param, *vals); }
+
+void ChorusEffectHandler::GetParami(al::Context *context, const ChorusProps &props, ALenum param, int *val)
 {
     switch(param)
     {
-    case AL_CHORUS_WAVEFORM:
-        *val = EnumFromWaveform(props->Chorus.Waveform);
-        break;
-
-    case AL_CHORUS_PHASE:
-        *val = props->Chorus.Phase;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid chorus integer property 0x%04x", param};
+    case AL_CHORUS_WAVEFORM: *val = EnumFromWaveform(props.Waveform); return;
+    case AL_CHORUS_PHASE: *val = props.Phase; return;
     }
+
+    context->throw_error(AL_INVALID_ENUM, "Invalid chorus integer property {:#04x}",
+        as_unsigned(param));
 }
-void Chorus_getParamiv(const EffectProps *props, ALenum param, int *vals)
-{ Chorus_getParami(props, param, vals); }
-void Chorus_getParamf(const EffectProps *props, ALenum param, float *val)
+void ChorusEffectHandler::GetParamiv(al::Context *context, const ChorusProps &props, ALenum param, int *vals)
+{ GetParami(context, props, param, vals); }
+void ChorusEffectHandler::GetParamf(al::Context *context, const ChorusProps &props, ALenum param, float *val)
 {
     switch(param)
     {
-    case AL_CHORUS_RATE:
-        *val = props->Chorus.Rate;
-        break;
-
-    case AL_CHORUS_DEPTH:
-        *val = props->Chorus.Depth;
-        break;
-
-    case AL_CHORUS_FEEDBACK:
-        *val = props->Chorus.Feedback;
-        break;
-
-    case AL_CHORUS_DELAY:
-        *val = props->Chorus.Delay;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid chorus float property 0x%04x", param};
+    case AL_CHORUS_RATE: *val = props.Rate; return;
+    case AL_CHORUS_DEPTH: *val = props.Depth; return;
+    case AL_CHORUS_FEEDBACK: *val = props.Feedback; return;
+    case AL_CHORUS_DELAY: *val = props.Delay; return;
     }
+
+    context->throw_error(AL_INVALID_ENUM, "Invalid chorus float property {:#04x}",
+        as_unsigned(param));
 }
-void Chorus_getParamfv(const EffectProps *props, ALenum param, float *vals)
-{ Chorus_getParamf(props, param, vals); }
-
-const EffectProps genDefaultChorusProps() noexcept
-{
-    EffectProps props{};
-    props.Chorus.Waveform = *WaveformFromEnum(AL_CHORUS_DEFAULT_WAVEFORM);
-    props.Chorus.Phase = AL_CHORUS_DEFAULT_PHASE;
-    props.Chorus.Rate = AL_CHORUS_DEFAULT_RATE;
-    props.Chorus.Depth = AL_CHORUS_DEFAULT_DEPTH;
-    props.Chorus.Feedback = AL_CHORUS_DEFAULT_FEEDBACK;
-    props.Chorus.Delay = AL_CHORUS_DEFAULT_DELAY;
-    return props;
-}
+void ChorusEffectHandler::GetParamfv(al::Context *context, const ChorusProps &props, ALenum param, float *vals)
+{ GetParamf(context, props, param, vals); }
 
 
-void Flanger_setParami(EffectProps *props, ALenum param, int val)
+constinit const EffectProps FlangerEffectProps(genDefaultFlangerProps());
+
+void FlangerEffectHandler::SetParami(al::Context *context, ChorusProps &props, ALenum param, int val)
 {
     switch(param)
     {
     case AL_FLANGER_WAVEFORM:
         if(auto formopt = WaveformFromEnum(val))
-            props->Chorus.Waveform = *formopt;
+            props.Waveform = *formopt;
         else
-            throw effect_exception{AL_INVALID_VALUE, "Invalid flanger waveform: 0x%04x", val};
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Invalid flanger waveform: {:#04x}",
+                as_unsigned(val));
+        return;
 
     case AL_FLANGER_PHASE:
         if(!(val >= AL_FLANGER_MIN_PHASE && val <= AL_FLANGER_MAX_PHASE))
-            throw effect_exception{AL_INVALID_VALUE, "Flanger phase out of range: %d", val};
-        props->Chorus.Phase = val;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid flanger integer property 0x%04x", param};
+            context->throw_error(AL_INVALID_VALUE, "Flanger phase out of range: {}", val);
+        props.Phase = val;
+        return;
     }
+
+    context->throw_error(AL_INVALID_ENUM, "Invalid flanger integer property {:#04x}",
+        as_unsigned(param));
 }
-void Flanger_setParamiv(EffectProps *props, ALenum param, const int *vals)
-{ Flanger_setParami(props, param, vals[0]); }
-void Flanger_setParamf(EffectProps *props, ALenum param, float val)
+void FlangerEffectHandler::SetParamiv(al::Context *context, ChorusProps &props, ALenum param, const int *vals)
+{ SetParami(context, props, param, *vals); }
+void FlangerEffectHandler::SetParamf(al::Context *context, ChorusProps &props, ALenum param, float val)
 {
     switch(param)
     {
     case AL_FLANGER_RATE:
         if(!(val >= AL_FLANGER_MIN_RATE && val <= AL_FLANGER_MAX_RATE))
-            throw effect_exception{AL_INVALID_VALUE, "Flanger rate out of range: %f", val};
-        props->Chorus.Rate = val;
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Flanger rate out of range: {}", val);
+        props.Rate = val;
+        return;
 
     case AL_FLANGER_DEPTH:
         if(!(val >= AL_FLANGER_MIN_DEPTH && val <= AL_FLANGER_MAX_DEPTH))
-            throw effect_exception{AL_INVALID_VALUE, "Flanger depth out of range: %f", val};
-        props->Chorus.Depth = val;
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Flanger depth out of range: {}", val);
+        props.Depth = val;
+        return;
 
     case AL_FLANGER_FEEDBACK:
         if(!(val >= AL_FLANGER_MIN_FEEDBACK && val <= AL_FLANGER_MAX_FEEDBACK))
-            throw effect_exception{AL_INVALID_VALUE, "Flanger feedback out of range: %f", val};
-        props->Chorus.Feedback = val;
-        break;
+            context->throw_error(AL_INVALID_VALUE, "Flanger feedback out of range: {}", val);
+        props.Feedback = val;
+        return;
 
     case AL_FLANGER_DELAY:
         if(!(val >= AL_FLANGER_MIN_DELAY && val <= AL_FLANGER_MAX_DELAY))
-            throw effect_exception{AL_INVALID_VALUE, "Flanger delay out of range: %f", val};
-        props->Chorus.Delay = val;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid flanger float property 0x%04x", param};
+            context->throw_error(AL_INVALID_VALUE, "Flanger delay out of range: {}", val);
+        props.Delay = val;
+        return;
     }
-}
-void Flanger_setParamfv(EffectProps *props, ALenum param, const float *vals)
-{ Flanger_setParamf(props, param, vals[0]); }
 
-void Flanger_getParami(const EffectProps *props, ALenum param, int *val)
+    context->throw_error(AL_INVALID_ENUM, "Invalid flanger float property {:#04x}",
+        as_unsigned(param));
+}
+void FlangerEffectHandler::SetParamfv(al::Context *context, ChorusProps &props, ALenum param, const float *vals)
+{ SetParamf(context, props, param, *vals); }
+
+void FlangerEffectHandler::GetParami(al::Context *context, const ChorusProps &props, ALenum param, int *val)
 {
     switch(param)
     {
-    case AL_FLANGER_WAVEFORM:
-        *val = EnumFromWaveform(props->Chorus.Waveform);
-        break;
-
-    case AL_FLANGER_PHASE:
-        *val = props->Chorus.Phase;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid flanger integer property 0x%04x", param};
+    case AL_FLANGER_WAVEFORM: *val = EnumFromWaveform(props.Waveform); return;
+    case AL_FLANGER_PHASE: *val = props.Phase; return;
     }
+
+    context->throw_error(AL_INVALID_ENUM, "Invalid flanger integer property {:#04x}",
+        as_unsigned(param));
 }
-void Flanger_getParamiv(const EffectProps *props, ALenum param, int *vals)
-{ Flanger_getParami(props, param, vals); }
-void Flanger_getParamf(const EffectProps *props, ALenum param, float *val)
+void FlangerEffectHandler::GetParamiv(al::Context *context, const ChorusProps &props, ALenum param, int *vals)
+{ GetParami(context, props, param, vals); }
+void FlangerEffectHandler::GetParamf(al::Context *context, const ChorusProps &props, ALenum param, float *val)
 {
     switch(param)
     {
-    case AL_FLANGER_RATE:
-        *val = props->Chorus.Rate;
-        break;
-
-    case AL_FLANGER_DEPTH:
-        *val = props->Chorus.Depth;
-        break;
-
-    case AL_FLANGER_FEEDBACK:
-        *val = props->Chorus.Feedback;
-        break;
-
-    case AL_FLANGER_DELAY:
-        *val = props->Chorus.Delay;
-        break;
-
-    default:
-        throw effect_exception{AL_INVALID_ENUM, "Invalid flanger float property 0x%04x", param};
+    case AL_FLANGER_RATE: *val = props.Rate; return;
+    case AL_FLANGER_DEPTH: *val = props.Depth; return;
+    case AL_FLANGER_FEEDBACK: *val = props.Feedback; return;
+    case AL_FLANGER_DELAY: *val = props.Delay; return;
     }
+
+    context->throw_error(AL_INVALID_ENUM, "Invalid flanger float property {:#04x}",
+        as_unsigned(param));
 }
-void Flanger_getParamfv(const EffectProps *props, ALenum param, float *vals)
-{ Flanger_getParamf(props, param, vals); }
-
-EffectProps genDefaultFlangerProps() noexcept
-{
-    EffectProps props{};
-    props.Chorus.Waveform = *WaveformFromEnum(AL_FLANGER_DEFAULT_WAVEFORM);
-    props.Chorus.Phase = AL_FLANGER_DEFAULT_PHASE;
-    props.Chorus.Rate = AL_FLANGER_DEFAULT_RATE;
-    props.Chorus.Depth = AL_FLANGER_DEFAULT_DEPTH;
-    props.Chorus.Feedback = AL_FLANGER_DEFAULT_FEEDBACK;
-    props.Chorus.Delay = AL_FLANGER_DEFAULT_DELAY;
-    return props;
-}
-
-} // namespace
-
-DEFINE_ALEFFECT_VTABLE(Chorus);
-
-const EffectProps ChorusEffectProps{genDefaultChorusProps()};
-
-DEFINE_ALEFFECT_VTABLE(Flanger);
-
-const EffectProps FlangerEffectProps{genDefaultFlangerProps()};
+void FlangerEffectHandler::GetParamfv(al::Context *context, const ChorusProps &props, ALenum param, float *vals)
+{ GetParamf(context, props, param, vals); }
 
 
-#ifdef ALSOFT_EAX
+#if ALSOFT_EAX
 namespace {
 
-class EaxChorusEffectException : public EaxException {
-public:
-    explicit EaxChorusEffectException(const char* message)
-        : EaxException{"EAX_CHORUS_EFFECT", message}
-    {}
-}; // EaxChorusEffectException
-
-class EaxFlangerEffectException : public EaxException {
-public:
-    explicit EaxFlangerEffectException(const char* message)
-        : EaxException{"EAX_FLANGER_EFFECT", message}
-    {}
-}; // EaxFlangerEffectException
-
-struct EaxChorusTraits
-{
-    using Exception = EaxChorusEffectException;
-    using Props = EAXCHORUSPROPERTIES;
-
-    static constexpr auto efx_effect() { return AL_EFFECT_CHORUS; }
+struct EaxChorusTraits {
+    using EaxProps = EAXCHORUSPROPERTIES;
+    using Committer = EaxChorusCommitter;
 
     static constexpr auto eax_none_param_id() { return EAXCHORUS_NONE; }
     static constexpr auto eax_allparameters_param_id() { return EAXCHORUS_ALLPARAMETERS; }
@@ -342,34 +301,17 @@ struct EaxChorusTraits
     static constexpr auto eax_default_feedback() { return EAXCHORUS_DEFAULTFEEDBACK; }
     static constexpr auto eax_default_delay() { return EAXCHORUS_DEFAULTDELAY; }
 
-    static constexpr auto efx_min_waveform() { return AL_CHORUS_MIN_WAVEFORM; }
-    static constexpr auto efx_min_phase() { return AL_CHORUS_MIN_PHASE; }
-    static constexpr auto efx_min_rate() { return AL_CHORUS_MIN_RATE; }
-    static constexpr auto efx_min_depth() { return AL_CHORUS_MIN_DEPTH; }
-    static constexpr auto efx_min_feedback() { return AL_CHORUS_MIN_FEEDBACK; }
-    static constexpr auto efx_min_delay() { return AL_CHORUS_MIN_DELAY; }
-
-    static constexpr auto efx_max_waveform() { return AL_CHORUS_MAX_WAVEFORM; }
-    static constexpr auto efx_max_phase() { return AL_CHORUS_MAX_PHASE; }
-    static constexpr auto efx_max_rate() { return AL_CHORUS_MAX_RATE; }
-    static constexpr auto efx_max_depth() { return AL_CHORUS_MAX_DEPTH; }
-    static constexpr auto efx_max_feedback() { return AL_CHORUS_MAX_FEEDBACK; }
-    static constexpr auto efx_max_delay() { return AL_CHORUS_MAX_DELAY; }
-
-    static constexpr auto efx_default_waveform() { return AL_CHORUS_DEFAULT_WAVEFORM; }
-    static constexpr auto efx_default_phase() { return AL_CHORUS_DEFAULT_PHASE; }
-    static constexpr auto efx_default_rate() { return AL_CHORUS_DEFAULT_RATE; }
-    static constexpr auto efx_default_depth() { return AL_CHORUS_DEFAULT_DEPTH; }
-    static constexpr auto efx_default_feedback() { return AL_CHORUS_DEFAULT_FEEDBACK; }
-    static constexpr auto efx_default_delay() { return AL_CHORUS_DEFAULT_DELAY; }
+    static constexpr auto eax_waveform(eax_ulong const type) -> ChorusWaveform
+    {
+        if(type == EAX_CHORUS_SINUSOID) return ChorusWaveform::Sinusoid;
+        if(type == EAX_CHORUS_TRIANGLE) return ChorusWaveform::Triangle;
+        return ChorusWaveform::Sinusoid;
+    }
 }; // EaxChorusTraits
 
-struct EaxFlangerTraits
-{
-    using Exception = EaxFlangerEffectException;
-    using Props = EAXFLANGERPROPERTIES;
-
-    static constexpr auto efx_effect() { return AL_EFFECT_FLANGER; }
+struct EaxFlangerTraits {
+    using EaxProps = EAXFLANGERPROPERTIES;
+    using Committer = EaxFlangerCommitter;
 
     static constexpr auto eax_none_param_id() { return EAXFLANGER_NONE; }
     static constexpr auto eax_allparameters_param_id() { return EAXFLANGER_ALLPARAMETERS; }
@@ -401,45 +343,23 @@ struct EaxFlangerTraits
     static constexpr auto eax_default_feedback() { return EAXFLANGER_DEFAULTFEEDBACK; }
     static constexpr auto eax_default_delay() { return EAXFLANGER_DEFAULTDELAY; }
 
-    static constexpr auto efx_min_waveform() { return AL_FLANGER_MIN_WAVEFORM; }
-    static constexpr auto efx_min_phase() { return AL_FLANGER_MIN_PHASE; }
-    static constexpr auto efx_min_rate() { return AL_FLANGER_MIN_RATE; }
-    static constexpr auto efx_min_depth() { return AL_FLANGER_MIN_DEPTH; }
-    static constexpr auto efx_min_feedback() { return AL_FLANGER_MIN_FEEDBACK; }
-    static constexpr auto efx_min_delay() { return AL_FLANGER_MIN_DELAY; }
-
-    static constexpr auto efx_max_waveform() { return AL_FLANGER_MAX_WAVEFORM; }
-    static constexpr auto efx_max_phase() { return AL_FLANGER_MAX_PHASE; }
-    static constexpr auto efx_max_rate() { return AL_FLANGER_MAX_RATE; }
-    static constexpr auto efx_max_depth() { return AL_FLANGER_MAX_DEPTH; }
-    static constexpr auto efx_max_feedback() { return AL_FLANGER_MAX_FEEDBACK; }
-    static constexpr auto efx_max_delay() { return AL_FLANGER_MAX_DELAY; }
-
-    static constexpr auto efx_default_waveform() { return AL_FLANGER_DEFAULT_WAVEFORM; }
-    static constexpr auto efx_default_phase() { return AL_FLANGER_DEFAULT_PHASE; }
-    static constexpr auto efx_default_rate() { return AL_FLANGER_DEFAULT_RATE; }
-    static constexpr auto efx_default_depth() { return AL_FLANGER_DEFAULT_DEPTH; }
-    static constexpr auto efx_default_feedback() { return AL_FLANGER_DEFAULT_FEEDBACK; }
-    static constexpr auto efx_default_delay() { return AL_FLANGER_DEFAULT_DELAY; }
+    static constexpr auto eax_waveform(eax_ulong const type) -> ChorusWaveform
+    {
+        if(type == EAX_FLANGER_SINUSOID) return ChorusWaveform::Sinusoid;
+        if(type == EAX_FLANGER_TRIANGLE) return ChorusWaveform::Triangle;
+        return ChorusWaveform::Sinusoid;
+    }
 }; // EaxFlangerTraits
 
 template<typename TTraits>
-class EaxChorusFlangerEffect final : public EaxEffect4<typename TTraits::Exception, typename TTraits::Props> {
-public:
+struct ChorusFlangerEffect {
     using Traits = TTraits;
-    using Base = EaxEffect4<typename Traits::Exception, typename Traits::Props>;
-    using typename Base::Exception;
-    using typename Base::Props;
-    using typename Base::State;
-    using Base::defer;
+    using EaxProps = Traits::EaxProps;
+    using Committer = Traits::Committer;
+    using Exception = Committer::Exception;
 
-    EaxChorusFlangerEffect(int eax_version)
-        : Base{Traits::efx_effect(), eax_version}
-    {}
-
-private:
     struct WaveformValidator {
-        void operator()(unsigned long ulWaveform) const
+        void operator()(eax_ulong const ulWaveform) const
         {
             eax_validate_range<Exception>(
                 "Waveform",
@@ -450,7 +370,7 @@ private:
     }; // WaveformValidator
 
     struct PhaseValidator {
-        void operator()(long lPhase) const
+        void operator()(eax_long const lPhase) const
         {
             eax_validate_range<Exception>(
                 "Phase",
@@ -461,7 +381,7 @@ private:
     }; // PhaseValidator
 
     struct RateValidator {
-        void operator()(float flRate) const
+        void operator()(float const flRate) const
         {
             eax_validate_range<Exception>(
                 "Rate",
@@ -472,7 +392,7 @@ private:
     }; // RateValidator
 
     struct DepthValidator {
-        void operator()(float flDepth) const
+        void operator()(float const flDepth) const
         {
             eax_validate_range<Exception>(
                 "Depth",
@@ -483,7 +403,7 @@ private:
     }; // DepthValidator
 
     struct FeedbackValidator {
-        void operator()(float flFeedback) const
+        void operator()(float const flFeedback) const
         {
             eax_validate_range<Exception>(
                 "Feedback",
@@ -494,7 +414,7 @@ private:
     }; // FeedbackValidator
 
     struct DelayValidator {
-        void operator()(float flDelay) const
+        void operator()(float const flDelay) const
         {
             eax_validate_range<Exception>(
                 "Delay",
@@ -505,7 +425,7 @@ private:
     }; // DelayValidator
 
     struct AllValidator {
-        void operator()(const Props& all) const
+        void operator()(const EaxProps& all) const
         {
             WaveformValidator{}(all.ulWaveform);
             PhaseValidator{}(all.lPhase);
@@ -516,219 +436,167 @@ private:
         }
     }; // AllValidator
 
-    void set_defaults(Props& props) override
+    static void SetDefaults(EaxEffectProps &props)
     {
-        props.ulWaveform = Traits::eax_default_waveform();
-        props.lPhase = Traits::eax_default_phase();
-        props.flRate = Traits::eax_default_rate();
-        props.flDepth = Traits::eax_default_depth();
-        props.flFeedback = Traits::eax_default_feedback();
-        props.flDelay = Traits::eax_default_delay();
+        props = EaxProps{
+            .ulWaveform = Traits::eax_default_waveform(),
+            .lPhase = Traits::eax_default_phase(),
+            .flRate = Traits::eax_default_rate(),
+            .flDepth = Traits::eax_default_depth(),
+            .flFeedback = Traits::eax_default_feedback(),
+            .flDelay = Traits::eax_default_delay()};
     }
 
-    void set_efx_waveform()
-    {
-        const auto waveform = clamp(
-            static_cast<ALint>(Base::props_.ulWaveform),
-            Traits::efx_min_waveform(),
-            Traits::efx_max_waveform());
-        const auto efx_waveform = WaveformFromEnum(waveform);
-        assert(efx_waveform.has_value());
-        Base::al_effect_props_.Chorus.Waveform = *efx_waveform;
-    }
 
-    void set_efx_phase() noexcept
-    {
-        Base::al_effect_props_.Chorus.Phase = clamp(
-            static_cast<ALint>(Base::props_.lPhase),
-            Traits::efx_min_phase(),
-            Traits::efx_max_phase());
-    }
-
-    void set_efx_rate() noexcept
-    {
-        Base::al_effect_props_.Chorus.Rate = clamp(
-            Base::props_.flRate,
-            Traits::efx_min_rate(),
-            Traits::efx_max_rate());
-    }
-
-    void set_efx_depth() noexcept
-    {
-        Base::al_effect_props_.Chorus.Depth = clamp(
-            Base::props_.flDepth,
-            Traits::efx_min_depth(),
-            Traits::efx_max_depth());
-    }
-
-    void set_efx_feedback() noexcept
-    {
-        Base::al_effect_props_.Chorus.Feedback = clamp(
-            Base::props_.flFeedback,
-            Traits::efx_min_feedback(),
-            Traits::efx_max_feedback());
-    }
-
-    void set_efx_delay() noexcept
-    {
-        Base::al_effect_props_.Chorus.Delay = clamp(
-            Base::props_.flDelay,
-            Traits::efx_min_delay(),
-            Traits::efx_max_delay());
-    }
-
-    void set_efx_defaults() override
-    {
-        set_efx_waveform();
-        set_efx_phase();
-        set_efx_rate();
-        set_efx_depth();
-        set_efx_feedback();
-        set_efx_delay();
-    }
-
-    void get(const EaxCall& call, const Props& props) override
+    static void Get(const EaxCall &call, const EaxProps &all)
     {
         switch(call.get_property_id())
         {
-            case Traits::eax_none_param_id():
-                break;
-
-            case Traits::eax_allparameters_param_id():
-                call.template set_value<Exception>(props);
-                break;
-
-            case Traits::eax_waveform_param_id():
-                call.template set_value<Exception>(props.ulWaveform);
-                break;
-
-            case Traits::eax_phase_param_id():
-                call.template set_value<Exception>(props.lPhase);
-                break;
-
-            case Traits::eax_rate_param_id():
-                call.template set_value<Exception>(props.flRate);
-                break;
-
-            case Traits::eax_depth_param_id():
-                call.template set_value<Exception>(props.flDepth);
-                break;
-
-            case Traits::eax_feedback_param_id():
-                call.template set_value<Exception>(props.flFeedback);
-                break;
-
-            case Traits::eax_delay_param_id():
-                call.template set_value<Exception>(props.flDelay);
-                break;
-
-            default:
-                Base::fail_unknown_property_id();
+        case Traits::eax_none_param_id(): break;
+        case Traits::eax_allparameters_param_id(): call.store(all); break;
+        case Traits::eax_waveform_param_id(): call.store(all.ulWaveform); break;
+        case Traits::eax_phase_param_id(): call.store(all.lPhase); break;
+        case Traits::eax_rate_param_id(): call.store(all.flRate); break;
+        case Traits::eax_depth_param_id(): call.store(all.flDepth); break;
+        case Traits::eax_feedback_param_id(): call.store(all.flFeedback); break;
+        case Traits::eax_delay_param_id(): call.store(all.flDelay); break;
+        default: Committer::fail_unknown_property_id();
         }
     }
 
-    void set(const EaxCall& call, Props& props) override
+    static void Set(const EaxCall &call, EaxProps &all)
     {
         switch(call.get_property_id())
         {
-            case Traits::eax_none_param_id():
-                break;
-
-            case Traits::eax_allparameters_param_id():
-                Base::template defer<AllValidator>(call, props);
-                break;
-
-            case Traits::eax_waveform_param_id():
-                Base::template defer<WaveformValidator>(call, props.ulWaveform);
-                break;
-
-            case Traits::eax_phase_param_id():
-                Base::template defer<PhaseValidator>(call, props.lPhase);
-                break;
-
-            case Traits::eax_rate_param_id():
-                Base::template defer<RateValidator>(call, props.flRate);
-                break;
-
-            case Traits::eax_depth_param_id():
-                Base::template defer<DepthValidator>(call, props.flDepth);
-                break;
-
-            case Traits::eax_feedback_param_id():
-                Base::template defer<FeedbackValidator>(call, props.flFeedback);
-                break;
-
-            case Traits::eax_delay_param_id():
-                Base::template defer<DelayValidator>(call, props.flDelay);
-                break;
-
-            default:
-                Base::fail_unknown_property_id();
+        case Traits::eax_none_param_id():
+            break;
+        case Traits::eax_allparameters_param_id():
+            Committer::template defer<AllValidator>(call, all);
+            break;
+        case Traits::eax_waveform_param_id():
+            Committer::template defer<WaveformValidator>(call, all.ulWaveform);
+            break;
+        case Traits::eax_phase_param_id():
+            Committer::template defer<PhaseValidator>(call, all.lPhase);
+            break;
+        case Traits::eax_rate_param_id():
+            Committer::template defer<RateValidator>(call, all.flRate);
+            break;
+        case Traits::eax_depth_param_id():
+            Committer::template defer<DepthValidator>(call, all.flDepth);
+            break;
+        case Traits::eax_feedback_param_id():
+            Committer::template defer<FeedbackValidator>(call, all.flFeedback);
+            break;
+        case Traits::eax_delay_param_id():
+            Committer::template defer<DelayValidator>(call, all.flDelay);
+            break;
+        default:
+            Committer::fail_unknown_property_id();
         }
     }
 
-    bool commit_props(const Props& props) override
+    static bool Commit(const EaxProps &props, EaxEffectProps &props_, ChorusProps &al_props_)
     {
-        auto is_dirty = false;
+        if(auto *cur = std::get_if<EaxProps>(&props_); cur && *cur == props)
+            return false;
 
-        if (Base::props_.ulWaveform != props.ulWaveform)
+        props_ = props;
+
+        al_props_.Waveform = Traits::eax_waveform(props.ulWaveform);
+        al_props_.Phase = gsl::narrow_cast<int>(props.lPhase);
+        al_props_.Rate = props.flRate;
+        al_props_.Depth = props.flDepth;
+        al_props_.Feedback = props.flFeedback;
+        al_props_.Delay = props.flDelay;
+        if(EaxTraceCommits) [[unlikely]]
         {
-            is_dirty = true;
-            set_efx_waveform();
+            TRACE("Chorus/flanger commit:\n"
+                "  Waveform: {}\n"
+                "  Phase: {}\n"
+                "  Rate: {:f}\n"
+                "  Depth: {:f}\n"
+                "  Feedback: {:f}\n"
+                "  Delay: {:f}", al::to_underlying(al_props_.Waveform), al_props_.Phase,
+                al_props_.Rate, al_props_.Depth, al_props_.Feedback, al_props_.Delay);
         }
 
-        if (Base::props_.lPhase != props.lPhase)
-        {
-            is_dirty = true;
-            set_efx_phase();
-        }
-
-        if (Base::props_.flRate != props.flRate)
-        {
-            is_dirty = true;
-            set_efx_rate();
-        }
-
-        if (Base::props_.flDepth != props.flDepth)
-        {
-            is_dirty = true;
-            set_efx_depth();
-        }
-
-        if (Base::props_.flFeedback != props.flFeedback)
-        {
-            is_dirty = true;
-            set_efx_feedback();
-        }
-
-        if (Base::props_.flDelay != props.flDelay)
-        {
-            is_dirty = true;
-            set_efx_delay();
-        }
-
-        return is_dirty;
+        return true;
     }
 }; // EaxChorusFlangerEffect
 
-template<typename TTraits>
-EaxEffectUPtr eax_create_eax_chorus_flanger_effect(int eax_version)
-{
-    return eax_create_eax4_effect<EaxChorusFlangerEffect<TTraits>>(eax_version);
-}
+
+using ChorusCommitter = EaxCommitter<EaxChorusCommitter>;
+using FlangerCommitter = EaxCommitter<EaxFlangerCommitter>;
 
 } // namespace
 
-// ==========================================================================
+template<> /* NOLINTNEXTLINE(clazy-copyable-polymorphic) Exceptions must be copyable. */
+struct ChorusCommitter::Exception final : EaxException {
+    explicit Exception(const std::string_view message) : EaxException{"EAX_CHORUS_EFFECT", message}
+    { }
+};
 
-EaxEffectUPtr eax_create_eax_chorus_effect(int eax_version)
+template<> [[noreturn]]
+void ChorusCommitter::fail(const std::string_view message)
+{ throw Exception{message}; }
+
+auto EaxChorusCommitter::commit(const EAXCHORUSPROPERTIES &props) const -> bool
 {
-    return eax_create_eax_chorus_flanger_effect<EaxChorusTraits>(eax_version);
+    using Committer = ChorusFlangerEffect<EaxChorusTraits>;
+    return Committer::Commit(props, mEaxProps, mAlProps.emplace<ChorusProps>());
 }
 
-EaxEffectUPtr eax_create_eax_flanger_effect(int eax_version)
+void EaxChorusCommitter::SetDefaults(EaxEffectProps &props)
 {
-    return eax_create_eax_chorus_flanger_effect<EaxFlangerTraits>(eax_version);
+    using Committer = ChorusFlangerEffect<EaxChorusTraits>;
+    Committer::SetDefaults(props);
+}
+
+void EaxChorusCommitter::Get(const EaxCall &call, const EAXCHORUSPROPERTIES &props)
+{
+    using Committer = ChorusFlangerEffect<EaxChorusTraits>;
+    Committer::Get(call, props);
+}
+
+void EaxChorusCommitter::Set(const EaxCall &call, EAXCHORUSPROPERTIES &props)
+{
+    using Committer = ChorusFlangerEffect<EaxChorusTraits>;
+    Committer::Set(call, props);
+}
+
+template<> /* NOLINTNEXTLINE(clazy-copyable-polymorphic) Exceptions must be copyable. */
+struct FlangerCommitter::Exception final : EaxException {
+    explicit Exception(const std::string_view message) : EaxException{"EAX_FLANGER_EFFECT",message}
+    { }
+};
+
+template<> [[noreturn]]
+void FlangerCommitter::fail(const std::string_view message)
+{ throw Exception{message}; }
+
+auto EaxFlangerCommitter::commit(const EAXFLANGERPROPERTIES &props) const -> bool
+{
+    using Committer = ChorusFlangerEffect<EaxFlangerTraits>;
+    return Committer::Commit(props, mEaxProps, mAlProps.emplace<ChorusProps>());
+}
+
+void EaxFlangerCommitter::SetDefaults(EaxEffectProps &props)
+{
+    using Committer = ChorusFlangerEffect<EaxFlangerTraits>;
+    Committer::SetDefaults(props);
+}
+
+void EaxFlangerCommitter::Get(const EaxCall &call, const EAXFLANGERPROPERTIES &props)
+{
+    using Committer = ChorusFlangerEffect<EaxFlangerTraits>;
+    Committer::Get(call, props);
+}
+
+void EaxFlangerCommitter::Set(const EaxCall &call, EAXFLANGERPROPERTIES &props)
+{
+    using Committer = ChorusFlangerEffect<EaxFlangerTraits>;
+    Committer::Set(call, props);
 }
 
 #endif // ALSOFT_EAX
