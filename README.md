@@ -1,10 +1,10 @@
 # Ace Combat Xi — Windows native recompilation
 
 > **This is a fork** of [uzir1127/AC-Xi-Windows-Native-Recompilation](https://github.com/uzir1127/AC-Xi-Windows-Native-Recompilation).
-> Its changes are on `main`, on top of upstream
-> `main` at `e473387` (29 October 2026). [Changes from upstream](#changes-from-upstream)
-> lists what is different. The fork has no release of its own: to play with
-> these changes, build from source.
+> It branches from upstream `e473387` (29 October 2026), and all of its changes
+> are on `main`. [Changes from upstream](#changes-from-upstream) lists what is
+> different. The fork has no release of its own: to play with these changes,
+> build from source.
 
 Source project for the Windows x64 port of **Ace Combat Xi: Skies of Incursion 1.1.3**.
 The original ARM instructions are translated to C during the build and compiled
