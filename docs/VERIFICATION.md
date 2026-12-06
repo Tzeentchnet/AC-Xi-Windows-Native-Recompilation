@@ -43,6 +43,30 @@ The game audio callback queued non-silent 48 kHz stereo PCM; this check did not 
 - Clean-clone build and public source/dependency/license audit.
 - A redistributable runtime archive with verified contents.
 
+## ANGLE update to chrome-158 — 5 December 2026
+
+`dependencies/angle.json` moved from the chrome-156 build (`3b89d84`) to the
+chrome-158 build (`1f6526a`). The three DLLs change; both license files are
+byte-identical. The test swapped only those DLLs into an existing staged
+install: the EXE and game files were unchanged.
+
+A scripted run on an NVIDIA GeForce RTX 5070 (driver 621.40) drove the F4 menu
+during the intro and attract screens. It made 20 windowed/fullscreen changes
+and then stepped 8 times through the output sizes, 2.5 s apart. The window
+size was sampled after each change and closed normally afterwards. Both ANGLE
+builds produced the same window sizes at every step and exited with code 0.
+Neither log showed an error, Vulkan device loss or EGL context loss.
+
+The `swapchainDeferredMemoryAllocation` override in `src/bin.rs` stays. With
+the override removed from a test copy of the EXE, chrome-156 also passed the
+same run on this machine, so the crash it works around (seen on the GTX 1650)
+does not reproduce here. This machine cannot tell whether chrome-158 still
+needs it.
+
+Not covered: flight or long sessions on chrome-158, the GTX 1650 that showed
+the original crash, and Intel hardware. The Intel depth-clip fix is only in
+ANGLE dev builds, not in chrome-158.
+
 ## Distribution boundary
 
 This report was initially published with the documentation-only repository.

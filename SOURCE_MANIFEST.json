@@ -29,7 +29,7 @@
   },
   "dependencies/angle.json": {
     "bytes": 1889,
-    "sha256": "acdf09599928368402d4926058f47ee29d3518987e655d2be8578eb3cd2a795b"
+    "sha256": "d9d132dee7639600ba395cdbbe7156d4e7cd55e0d30c561f834d10220590bcbd"
   },
   "dependencies/provenance.json": {
     "bytes": 3590,
@@ -64,8 +64,8 @@
     "sha256": "d9aad10f305e47440680ad4768f27d04bed362c2ffaa58c5f068708a3aa330df"
   },
   "docs/VERIFICATION.md": {
-    "bytes": 4341,
-    "sha256": "e57fb2be2f30bc3a0d65c613ce476dfbdb16fe422b604be220705f5f52a51b6d"
+    "bytes": 5631,
+    "sha256": "e35a674f1c4ca5f82f7d99159debc46cd8e6958e590b4c59c5dd4b0e23edece8"
   },
   "licenses/LICENSE.ANGLE.txt": {
     "bytes": 1643,
