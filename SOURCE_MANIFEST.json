@@ -16,8 +16,8 @@
     "sha256": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
   },
   "README.md": {
-    "bytes": 9333,
-    "sha256": "b7c01d98b30114dc3445cb8f976d77e04293c786ff69f423267e979809ac16b8"
+    "bytes": 9354,
+    "sha256": "1895931310e86c83481b364e99a54917638f3fdda4bf9f22bcdcfbd5249a440a"
   },
   "THIRD_PARTY.md": {
     "bytes": 3235,
@@ -64,8 +64,8 @@
     "sha256": "d9aad10f305e47440680ad4768f27d04bed362c2ffaa58c5f068708a3aa330df"
   },
   "docs/VERIFICATION.md": {
-    "bytes": 10620,
-    "sha256": "5ab80b76703f8b93ffa595c3c00d946d41cd24fe08d265dfef8648affb70d05d"
+    "bytes": 10602,
+    "sha256": "784be1d4b0fd39f21acf0c42df159efb198dcc379023d4eecb835d23ffad0ea0"
   },
   "licenses/LICENSE.ANGLE.txt": {
     "bytes": 1643,

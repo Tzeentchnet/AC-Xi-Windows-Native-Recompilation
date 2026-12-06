@@ -116,8 +116,8 @@ clean source build validation is recorded separately in [SOURCE_VALIDATION.md](d
 
 This fork's dependency updates were checked with scripted runs on an RTX 5070,
 and its controller changes with a wired Xbox One controller in flight. The game
-volume setting and `[bindings]` remapping pass their automated tests but have
-not yet been tried in game. [VERIFICATION.md](docs/VERIFICATION.md) has the
+volume setting has been checked in game. `[bindings]` remapping passes its
+automated tests but has not yet been tried in game. [VERIFICATION.md](docs/VERIFICATION.md) has the
 details of each check.
 
 ## Changes from upstream
